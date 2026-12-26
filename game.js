@@ -1110,8 +1110,25 @@ function paintStaticIcons() {
   });
 }
 
+// Fade out the loading screen once the tank has drawn its first frames.
+function finishLoader() {
+  const loader = document.getElementById('gameLoader');
+  if (!loader) return;
+  const minShow = 1400;
+  const start = performance.now();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const wait = Math.max(0, minShow - (performance.now() - start));
+    setTimeout(() => {
+      loader.classList.add('is-done');
+      setTimeout(() => { loader.hidden = true; }, 700);
+    }, wait);
+  }));
+}
+
 function showFatal(err) {
   console.error(err);
+  const loader = document.getElementById('gameLoader');
+  if (loader) loader.hidden = true;
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:#061520;text-align:center;font:600 15px/1.6 sans-serif;color:#eaf7fa;';
   box.innerHTML = '<div><h2 style="font-size:26px;margin-bottom:10px">AquaHaven needs WebGL</h2><p>Your browser could not start the 3D view. Try a current browser with hardware acceleration turned on.</p></div>';
@@ -1361,6 +1378,7 @@ function boot() {
   } else {
     updateSelectedCard();
   }
+  finishLoader();
 }
 
 boot();

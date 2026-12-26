@@ -17,6 +17,54 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="game-loader" id="gameLoader" role="status" aria-live="polite" aria-label="Loading AquaHaven">
+    <div class="loader-inner">
+      <span class="loader-pill"><i></i>Cozy 3D aquarium game</span>
+      <h2 class="loader-title">Aqua<span>Haven</span></h2>
+      <p class="loader-sub">Fishkeeping Tycoon</p>
+      <div class="loader-tank" aria-hidden="true">
+        <i class="lb b1"></i><i class="lb b2"></i><i class="lb b3"></i><i class="lb b4"></i><i class="lb b5"></i>
+        <svg class="tank-plant" viewBox="0 0 70 80">
+          <path d="M36 80 C28 58 16 48 8 26 C22 40 30 54 36 80 Z" fill="#2f9d7e"/>
+          <path d="M38 80 C40 52 50 38 62 24 C54 46 46 62 38 80 Z" fill="#3fbf9a"/>
+          <path d="M34 80 C30 62 26 50 20 36 C30 48 34 60 34 80 Z" fill="#57d3ad" opacity="0.85"/>
+        </svg>
+        <svg class="loader-fish" viewBox="0 0 150 90">
+          <defs>
+            <linearGradient id="loaderBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffd38c"/>
+              <stop offset="0.5" stop-color="#ff9a4d"/>
+              <stop offset="1" stop-color="#f26a2e"/>
+            </linearGradient>
+            <linearGradient id="loaderTail" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff9a4d"/>
+              <stop offset="1" stop-color="#ff7a59" stop-opacity="0.8"/>
+            </linearGradient>
+          </defs>
+          <g class="fish-tail">
+            <path d="M58 45 C44 32 32 24 16 18 C24 30 27 38 27 45 C27 52 24 60 16 72 C32 66 44 58 58 45 Z" fill="url(#loaderTail)"/>
+            <path d="M58 45 C46 40 36 36 26 34 C36 40 44 44 54 47 Z" fill="#ffd08a" opacity="0.45"/>
+          </g>
+          <path class="fish-dorsal" d="M74 27 C78 12 92 10 104 23 C95 22 84 23 74 27 Z" fill="#f0803a"/>
+          <path class="fish-bellyfin" d="M80 63 C84 74 92 78 100 74 C94 70 88 66 80 63 Z" fill="#ffb066"/>
+          <path d="M54 45 C54 28 74 20 94 24 C110 27 122 39 124 45 C122 51 110 63 94 66 C74 70 54 62 54 45 Z" fill="url(#loaderBody)"/>
+          <path d="M62 47 C74 56 92 58 108 52 C96 62 76 62 62 47 Z" fill="#ffe3b3" opacity="0.6"/>
+          <path d="M100 30 C95 38 95 52 100 60" fill="none" stroke="#e06a2c" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+          <g class="fish-fin">
+            <path d="M92 51 C100 58 108 61 116 59 C110 67 97 67 88 58 Z" fill="#ffcf8f" opacity="0.9"/>
+          </g>
+          <circle cx="108" cy="40" r="6.2" fill="#fff8ea"/>
+          <circle cx="109.6" cy="40" r="3.2" fill="#2a1a12"/>
+          <circle cx="110.8" cy="38.8" r="1" fill="#fff"/>
+          <path d="M121 48 C123 49 124 50 123 52" fill="none" stroke="#c9561f" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <div class="tank-sand"></div>
+      </div>
+      <div class="loader-bar" aria-hidden="true"><i></i></div>
+      <p class="loader-hint">Filling the tank…</p>
+    </div>
+  </div>
+
   <canvas id="tankCanvas" aria-label="3D aquarium view. Drag to look around, scroll to zoom, and click a fish to select it."></canvas>
   <div class="scene-vignette" aria-hidden="true"></div>
   <div class="top-shade" aria-hidden="true"></div>

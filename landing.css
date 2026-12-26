@@ -92,18 +92,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .land-brand span { display: flex; flex-direction: column; line-height: 1.1; }
 .land-brand strong { font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: -0.2px; }
 .land-brand small { margin-top: 3px; font-size: 9.5px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--soft); }
-.nav-play {
-  padding: 9px 16px; border-radius: 99px;
-  font-size: 13px; font-weight: 700;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  background: rgba(8, 30, 43, 0.55);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  transition: border-color 0.2s, background 0.2s;
-  white-space: nowrap;
-}
-.nav-play:hover { border-color: rgba(98, 217, 255, 0.5); background: rgba(12, 44, 62, 0.75); }
-
 /* ---------- Hero ---------- */
 main { position: relative; z-index: 2; }
 .hero {
@@ -144,39 +132,23 @@ main { position: relative; z-index: 2; }
 }
 
 .cta-row { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }
-.btn-install, .btn-play {
+.btn-install {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   text-decoration: none;
   min-height: 56px; padding: 0 26px;
   border-radius: 18px;
   font-size: 15.5px; font-weight: 800; letter-spacing: 0.1px;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
-}
-.btn-install {
   color: #052029;
   background: linear-gradient(120deg, #7ff0e0 0%, #37d6c4 52%, #2ab8d6 100%);
   box-shadow: 0 14px 34px rgba(55, 214, 196, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   position: relative;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 .btn-install:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(55, 214, 196, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
 .btn-install:active { transform: translateY(0); }
-.btn-install.is-ready { animation: glowPulse 2.2s ease-in-out infinite; }
-.btn-install.is-done { background: linear-gradient(120deg, #b8f5c9, #7fe3a8); box-shadow: 0 12px 28px rgba(91, 227, 166, 0.28); }
-@keyframes glowPulse {
-  0%, 100% { box-shadow: 0 14px 34px rgba(55, 214, 196, 0.34), 0 0 0 0 rgba(98, 217, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-  50% { box-shadow: 0 14px 34px rgba(55, 214, 196, 0.4), 0 0 0 9px rgba(98, 217, 255, 0), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-}
 .btn-ico { display: grid; place-items: center; font-size: 20px; }
 .btn-install .btn-ico { font-size: 21px; }
 .btn-install .ico { stroke-width: 2.4; }
-.btn-play {
-  color: var(--ink);
-  border: 1px solid rgba(160, 225, 245, 0.24);
-  background: rgba(10, 34, 48, 0.62);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-}
-.btn-play:hover { transform: translateY(-2px); border-color: rgba(98, 217, 255, 0.55); background: rgba(14, 46, 64, 0.78); }
-.btn-play .ico { font-size: 15px; color: var(--gold); }
 
 .cta-note { margin-top: 12px; font-size: 13px; color: var(--soft); }
 .how-link {
@@ -291,12 +263,11 @@ main { position: relative; z-index: 2; }
   .land-nav { padding: 14px 16px 2px; }
   .land-brand img { width: 36px; height: 36px; border-radius: 11px; }
   .land-brand strong { font-size: 18px; }
-  .nav-play { padding: 8px 13px; font-size: 12.5px; }
   .hero { padding: 24px 16px 22px; gap: 30px; }
   .hero h1 { margin-top: 16px; font-size: clamp(36px, 10.6vw, 46px); letter-spacing: -1px; }
   .lead { margin-top: 14px; font-size: 15.5px; }
   .cta-row { margin-top: 22px; flex-direction: column; }
-  .btn-install, .btn-play { width: 100%; min-height: 54px; }
+  .btn-install { width: 100%; min-height: 54px; }
   .cta-note { font-size: 12.5px; }
   .perks { margin-top: 18px; gap: 7px 14px; font-size: 12.5px; }
   .hero-visual { padding: 4px 0 26px 14px; }
