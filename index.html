@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071a26">
-  <meta name="description" content="AquaHaven is a cozy 3D aquarium game. Start with two goldfish and $100, then feed, breed, and sell fish to grow your aquarium.">
-  <title>AquaHaven — 3D Aquarium Tycoon</title>
+  <meta name="description" content="AquaHaven is a cozy 3D aquarium game app. Install it on your phone and raise goldfish, breed a pair, and build many tanks and ponds.">
+  <title>AquaHaven — 3D Aquarium Game App</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
   <link rel="icon" type="image/png" sizes="48x48" href="icons/icon-48.png">
@@ -14,203 +14,121 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="landing.css">
 </head>
-<body>
-  <canvas id="tankCanvas" aria-label="3D aquarium view. Drag to look around, scroll to zoom, and click a fish to select it."></canvas>
-  <div class="scene-vignette" aria-hidden="true"></div>
-  <div class="top-shade" aria-hidden="true"></div>
+<body class="landing">
+  <div class="sea" aria-hidden="true">
+    <i class="glow g1"></i><i class="glow g2"></i><i class="glow g3"></i>
+    <span class="ray r1"></span><span class="ray r2"></span>
+    <div class="bubbles" id="bubbles"></div>
+  </div>
 
-  <header class="topbar" id="topbar">
-    <div class="brand">
-      <div class="brand-mark" data-icon="fish"></div>
-      <div class="brand-text">
-        <h1>AquaHaven</h1>
-        <p>Fishkeeping Tycoon</p>
-      </div>
-    </div>
-
-    <div class="stats" aria-label="Aquarium status">
-      <div class="stat">
-        <span class="stat-ico cash" data-icon="coin"></span>
-        <div class="stat-copy">
-          <span class="stat-label">Cash</span>
-          <strong id="cashValue">$100</strong>
-        </div>
-      </div>
-      <div class="stat stat-wide">
-        <span class="stat-ico water" data-icon="droplet"></span>
-        <div class="stat-copy">
-          <div class="stat-line">
-            <span class="stat-label">Water quality</span>
-            <strong id="waterValue">100%</strong>
-          </div>
-          <div class="meter"><i id="waterBar" style="width:100%"></i></div>
-        </div>
-      </div>
-      <div class="stat stat-wide">
-        <span class="stat-ico tank" data-icon="tank"></span>
-        <div class="stat-copy">
-          <div class="stat-line">
-            <span class="stat-label" id="tankLabel">Starter 60L</span>
-            <strong id="spaceValue">24 / 60 L</strong>
-          </div>
-          <div class="meter"><i id="spaceBar" class="teal" style="width:40%"></i></div>
-        </div>
-      </div>
-      <div class="stat stat-fish">
-        <span class="stat-ico fish" data-icon="fish"></span>
-        <div class="stat-copy">
-          <span class="stat-label">Fish</span>
-          <strong id="fishValue">2 / 24</strong>
-        </div>
-      </div>
-    </div>
-
-    <div class="top-actions">
-      <button class="feed-btn" id="feedBtn" type="button">
-        <span class="feed-ico" data-icon="bowl"></span>
-        <span class="feed-copy">
-          <strong id="feedLabel">Feed fish</strong>
-          <small id="feedSub">Buy food</small>
-        </span>
-      </button>
-      <button class="icon-btn" id="musicBtn" type="button" aria-label="Turn music off" aria-pressed="true" title="Music on">
-        <span data-icon="music"></span>
-      </button>
-      <button class="icon-btn" id="resetBtn" type="button" aria-label="Start a new game" title="New game">
-        <span data-icon="reset"></span>
-      </button>
-    </div>
+  <header class="land-nav">
+    <a class="land-brand" href="./" aria-label="AquaHaven home">
+      <img src="icons/icon-192.png" alt="" width="40" height="40">
+      <span>
+        <strong>AquaHaven</strong>
+        <small>Fishkeeping Tycoon</small>
+      </span>
+    </a>
+    <a class="nav-play" href="play.html">Play in browser</a>
   </header>
 
-  <div class="camera-hint" aria-hidden="true">
-    <span data-icon="move"></span>
-    <span>Drag to look around · Scroll to zoom · Click a fish</span>
-  </div>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="pill"><i></i>Cozy 3D aquarium game</span>
+        <h1>Raise goldfish.<br>Grow a <em>little ocean.</em></h1>
+        <p class="lead">Start with two goldfish and $100. Feed them, breed a pair, and sell the fry. Then fill your room with bigger tanks, garden ponds, and rare fish.</p>
 
-  <nav class="tank-strip" id="tankStrip" aria-label="Your tanks and ponds"></nav>
-
-  <section class="fish-card glass" id="fishCard" hidden aria-live="polite">
-    <button class="fish-card-close" id="fishCardClose" type="button" aria-label="Close fish details">
-      <span data-icon="close"></span>
-    </button>
-    <div class="fish-card-head">
-      <div class="fish-avatar tone-orange" id="fishCardAvatar"><span data-icon="fish"></span></div>
-      <div>
-        <span class="eyebrow" id="fishCardSpecies">Common Goldfish</span>
-        <h3 id="fishCardName">Sunny</h3>
-      </div>
-    </div>
-    <div class="fish-card-bars">
-      <div>
-        <div class="bar-label"><span>Growth</span><strong id="fishCardStage">Juvenile · 55%</strong></div>
-        <div class="meter thin"><i id="fishCardGrowthBar" style="width:55%"></i></div>
-      </div>
-      <div>
-        <div class="bar-label"><span>Fed</span><strong id="fishCardFedText">70%</strong></div>
-        <div class="meter thin amber"><i id="fishCardFedBar" style="width:70%"></i></div>
-      </div>
-    </div>
-    <div class="fish-card-foot">
-      <span>Value <strong id="fishCardValue">$11</strong></span>
-      <button class="btn btn-sell btn-sm" id="fishCardSell" type="button">Sell fish</button>
-    </div>
-  </section>
-
-  <section class="home-pop glass" id="homePop" hidden role="dialog" aria-label="Tank actions">
-    <button class="home-pop-close" id="homePopClose" type="button" aria-label="Close">
-      <span data-icon="close"></span>
-    </button>
-    <div class="home-pop-head">
-      <div class="home-pop-ico tone-teal" id="homePopIco"><span data-icon="tank"></span></div>
-      <div>
-        <span class="eyebrow" id="homePopKind">Tank</span>
-        <h3 id="homePopName">Garden Pond</h3>
-      </div>
-    </div>
-    <p class="home-pop-meta" id="homePopMeta">0 / 48 fish · Water 100%</p>
-    <div class="home-pop-actions">
-      <button class="btn btn-teal btn-sm" id="homePopView" type="button">View fish</button>
-      <button class="btn btn-primary btn-sm" id="homePopFeed" type="button">Feed fish</button>
-      <button class="btn btn-soft btn-sm" id="homePopAddFish" type="button">Add fish</button>
-      <button class="btn btn-ghost btn-sm" id="homePopAddTank" type="button">New home</button>
-    </div>
-  </section>
-
-  <button class="mobile-goals-btn" id="mobileGoalsBtn" type="button" aria-label="Show starter goals" aria-expanded="false">
-    <span data-icon="target"></span>
-    <span>Goals</span>
-    <b id="mobileGoalCount">0/6</b>
-  </button>
-
-  <section class="goals-card glass" id="goalsCard" aria-label="Starter goals">
-    <div class="goals-head">
-      <div>
-        <span class="eyebrow">Starter goals</span>
-        <h3>Getting started</h3>
-      </div>
-      <span class="goals-progress" id="goalsProgress">0 / 6</span>
-    </div>
-    <div class="meter goals-meter"><i id="goalsBar" style="width:0%"></i></div>
-    <div class="goals-list" id="goalsList"></div>
-  </section>
-
-  <div class="toasts" id="toasts" aria-live="polite"></div>
-
-  <aside class="panel-shell" id="panelShell" aria-label="Aquarium shop and fish care">
-    <div class="sheet-handle" aria-hidden="true"></div>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Shop and fish care"></nav>
-    <div class="panel-body" id="panelBody"></div>
-  </aside>
-
-  <div class="modal-backdrop" id="introModal" role="dialog" aria-modal="true" aria-labelledby="introTitle" hidden>
-    <div class="modal intro-modal">
-      <span class="eyebrow">Welcome, aquarist</span>
-      <h2 id="introTitle">Two goldfish.<br><em>$100.</em> One big aquarium dream.</h2>
-      <p class="modal-lead">Grow your fish, breed a pair, and sell the fry. Build the most beautiful tank in town.</p>
-      <div class="intro-steps">
-        <div class="intro-step">
-          <span class="step-ico" data-icon="bowl"></span>
-          <div><strong>Feed and care</strong><p>Buy food. Feed your fish. Keep the water clean.</p></div>
+        <div class="cta-row">
+          <button class="btn-install" id="installBtn" type="button">
+            <span class="btn-ico" data-ico="download"></span>
+            <span id="installLabel">Install the app</span>
+          </button>
+          <a class="btn-play" href="play.html">
+            <span class="btn-ico" data-ico="play"></span>
+            Play in browser
+          </a>
         </div>
-        <div class="intro-step">
-          <span class="step-ico" data-icon="heart"></span>
-          <div><strong>Breed a pair</strong><p>Two well-fed adults can raise 2 fry (baby fish) in 12 seconds.</p></div>
+        <p class="cta-note" id="installNote">Free. Installs to your home screen. Works offline.</p>
+
+        <div class="install-help" id="installHelp" hidden>
+          <div class="help-head">
+            <strong>How to install AquaHaven</strong>
+            <button type="button" id="helpClose" aria-label="Close install help">Close</button>
+          </div>
+          <div class="help-grid">
+            <div class="help-item" data-os="android">
+              <span class="help-tag">Android (Chrome)</span>
+              <ol>
+                <li>Tap the <b>menu</b> button (three dots, top right).</li>
+                <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+                <li>Confirm <b>Install</b>. AquaHaven appears on your home screen.</li>
+              </ol>
+            </div>
+            <div class="help-item" data-os="ios">
+              <span class="help-tag">iPhone and iPad (Safari)</span>
+              <ol>
+                <li>Tap the <b>Share</b> button (square with an arrow).</li>
+                <li>Scroll and tap <b>Add to Home Screen</b>.</li>
+                <li>Tap <b>Add</b>. AquaHaven appears on your home screen.</li>
+              </ol>
+            </div>
+            <div class="help-item" data-os="desktop">
+              <span class="help-tag">Computer</span>
+              <ol>
+                <li>Look for the <b>install</b> icon (a screen with a down arrow) at the right of the address bar.</li>
+                <li>Click <b>Install</b>. AquaHaven opens in its own window.</li>
+                <li>Or use the browser menu and pick <b>Install AquaHaven</b>.</li>
+              </ol>
+            </div>
+          </div>
         </div>
-        <div class="intro-step">
-          <span class="step-ico" data-icon="coin"></span>
-          <div><strong>Grow and sell</strong><p>Adults sell for the best price. Buy more tanks, ponds, gear, and new fish.</p></div>
+
+        <ul class="perks">
+          <li><span class="dot"></span>Full screen, no address bar</li>
+          <li><span class="dot"></span>Your progress stays on your device</li>
+          <li><span class="dot"></span>No account needed</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual">
+        <div class="shot-frame">
+          <img class="shot-main" src="assets/preview-desktop.jpg" alt="AquaHaven game: a 3D goldfish tank, a room rack with a garden pond, and the fish shop panel" width="1280" height="800">
         </div>
+        <div class="shot-phone">
+          <img src="assets/preview-phone.jpg" alt="AquaHaven on a phone" width="390" height="844">
+        </div>
+        <span class="float-tag t1">10 fish species</span>
+        <span class="float-tag t2">Tanks and ponds</span>
       </div>
-      <button class="btn btn-primary btn-lg btn-block" id="introStartBtn" type="button">Start with $100 and 2 goldfish</button>
-    </div>
-  </div>
+    </section>
 
-  <div class="modal-backdrop" id="winModal" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
-    <div class="modal win-modal">
-      <div class="win-badge" data-icon="trophy"></div>
-      <span class="eyebrow">Starter goals complete</span>
-      <h2 id="winTitle">You're a real aquarist now!</h2>
-      <p class="modal-lead">You fed, bred, and sold your first fish. Here is a <strong>$25 grant</strong> for your next upgrade.</p>
-      <div class="win-stats" id="winStats"></div>
-      <button class="btn btn-primary btn-lg btn-block" id="winContinueBtn" type="button">Keep building</button>
-    </div>
-  </div>
+    <section class="features" aria-label="Game features">
+      <article>
+        <span class="f-ico coral" data-ico="bowl"></span>
+        <h2>Feed and care</h2>
+        <p>Buy flakes and pellets. Feed your fish and keep the water clean with filters, heaters, and lights.</p>
+      </article>
+      <article>
+        <span class="f-ico teal" data-ico="heart"></span>
+        <h2>Breed a pair</h2>
+        <p>Two well-fed adults raise 2 fry. Watch them grow from tiny fry to adults, then sell them for a good price.</p>
+      </article>
+      <article>
+        <span class="f-ico gold" data-ico="tank"></span>
+        <h2>Build your room</h2>
+        <p>Own many homes at once. Add tanks and garden ponds, then tap the rack in the room to visit or feed each one.</p>
+      </article>
+    </section>
+  </main>
 
-  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
-    <div class="modal confirm-modal">
-      <span class="eyebrow">New game</span>
-      <h2 id="confirmTitle">Start over?</h2>
-      <p class="modal-lead">This clears your fish, cash, tanks, and gear. You will start again with 2 goldfish and $100.</p>
-      <div class="modal-actions">
-        <button class="btn btn-ghost" id="confirmCancelBtn" type="button">Keep playing</button>
-        <button class="btn btn-danger" id="confirmResetBtn" type="button">Start new game</button>
-      </div>
-    </div>
-  </div>
+  <footer class="land-foot">
+    <span>AquaHaven — a cozy 3D aquarium game.</span>
+    <a href="play.html">Open the game</a>
+  </footer>
 
-  <noscript>AquaHaven needs JavaScript to run.</noscript>
-  <script type="module" src="game.js"></script>
+  <script src="landing.js" defer></script>
 </body>
 </html>
