@@ -43,6 +43,7 @@ const ICONS = {
   musicOff: '<path d="M9 18V5l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path d="M3 3l18 18"/>',
   pond: '<ellipse cx="12" cy="14" rx="9" ry="5"/><path d="M5 9.5c2-2 4-2 6 0s4 2 6 0"/><path d="M12 9.5V6M12 6c1.2-1.4 2.8-1.4 3.8-.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  bag: '<path d="M5 8h14l-1.3 11.2a1.5 1.5 0 0 1-1.5 1.3H7.8a1.5 1.5 0 0 1-1.5-1.3L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
 };
 function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
@@ -62,7 +63,7 @@ function cacheEls() {
     'goalsList', 'toasts', 'panelShell', 'tabs', 'panelBody', 'introModal', 'introStartBtn', 'winModal', 'winStats',
     'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'musicBtn', 'tankStrip',
     'homePop', 'homePopClose', 'homePopIco', 'homePopKind', 'homePopName', 'homePopMeta',
-    'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank',
+    'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank', 'shopBtn', 'sheetHandle',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -326,6 +327,28 @@ function toggleGoalsCard() {
   els.mobileGoalsBtn.setAttribute('aria-expanded', String(open));
 }
 
+/* Mobile shop sheet: closed until the player taps Shop */
+const mobileQuery = window.matchMedia('(max-width: 900px)');
+let sheetOpen = false;
+function isMobile() { return mobileQuery.matches; }
+function openSheet() {
+  if (!isMobile()) return;
+  sheetOpen = true;
+  els.panelShell.classList.add('is-open');
+  els.panelShell.removeAttribute('aria-hidden');
+  document.body.classList.add('sheet-open');
+  if (els.shopBtn) els.shopBtn.setAttribute('aria-expanded', 'true');
+}
+function closeSheet() {
+  sheetOpen = false;
+  els.panelShell.classList.remove('is-open');
+  document.body.classList.remove('sheet-open');
+  if (isMobile()) els.panelShell.setAttribute('aria-hidden', 'true');
+  else els.panelShell.removeAttribute('aria-hidden');
+  if (els.shopBtn) els.shopBtn.setAttribute('aria-expanded', 'false');
+}
+function syncSheet() { closeSheet(); }
+
 /* ------------------------------------------------------------------ */
 /* Rendering: tabs, panel, goals, HUD                                  */
 /* ------------------------------------------------------------------ */
@@ -347,6 +370,7 @@ function setActiveTab(tab) {
   renderTabs();
   els.panelBody.scrollTop = 0;
   renderPanel(false);
+  openSheet();
 }
 
 function heading(title, sub, pill = '') {
@@ -628,7 +652,6 @@ function updateHUD() {
   // Feed button
   setText(els.feedLabel, st.label);
   setText(els.feedSub, st.sub);
-  els.feedBtn.disabled = !st.ok;
   els.feedBtn.classList.toggle('is-ready', st.ok);
   els.feedBtn.setAttribute('aria-label', st.ok ? `Feed fish. ${st.sub}` : `${st.label}. ${st.sub}`);
 
@@ -803,10 +826,14 @@ function buyFood(id) {
 }
 
 function feedTank(tankArg) {
-  const t = tankArg || cur();
+  // Ignore a click event if the button passes one; use the current tank instead.
+  const t = tankArg && tankArg.fish ? tankArg : cur();
   const status = feedStatus(t);
   if (!status.ok) {
-    if (status.sub === 'Buy food') showToast('No food in the pantry. Buy some in the Food tab.', 'warn');
+    if (status.sub === 'Buy food') {
+      setActiveTab('food');
+      showToast('No food in the pantry. Buy fish food here, then tap Feed fish.', 'warn');
+    }
     else if (status.sub === 'No fish') showToast(`Add a fish to ${t.name} before you feed it.`, 'warn');
     else if (status.label === 'Fish are full') showToast(`The fish in ${t.name} are full. Wait a little before feeding again.`, 'info');
     else showToast(status.sub, 'info');
@@ -1114,7 +1141,7 @@ function paintStaticIcons() {
 function finishLoader() {
   const loader = document.getElementById('gameLoader');
   if (!loader) return;
-  const minShow = 1400;
+  const minShow = 3200;
   const start = performance.now();
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const wait = Math.max(0, minShow - (performance.now() - start));
@@ -1167,7 +1194,6 @@ function fillHomePopover() {
   const st = feedStatus(t);
   const feedLine = st.ok ? 'Ready to feed' : st.label === 'Fish are full' ? 'Fish are full' : st.sub || st.label;
   setText(els.homePopMeta, `${t.fish.length} / ${def.maxFish} fish · Water ${Math.round(t.water)}% · ${feedLine}`);
-  els.homePopFeed.disabled = !st.ok;
   els.homePopFeed.title = st.ok ? '' : (st.reason || st.sub || st.label);
   els.homePopView.textContent = 'View fish';
 }
@@ -1187,7 +1213,7 @@ function openHomePopover(id, x, y) {
   const panel = els.panelShell ? els.panelShell.getBoundingClientRect() : null;
   const maxLeft = wide && panel ? panel.left - w - 12 : window.innerWidth - w - 10;
   const left = clamp(x - w / 2, 10, Math.max(10, maxLeft));
-  const bottomLimit = !wide && panel ? panel.top - 10 : window.innerHeight - 10;
+  const bottomLimit = !wide && sheetOpen && panel ? panel.top - 10 : window.innerHeight - 10;
   let top = y + 12;
   if (top + h > bottomLimit) top = Math.max(10, y - h - 12);
   els.homePop.style.left = left + 'px';
@@ -1223,8 +1249,26 @@ function bindUI() {
   // Tabs
   els.tabs.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
-    if (b) setActiveTab(b.dataset.tab);
+    if (!b) return;
+    const tab = b.dataset.tab;
+    // On phones, tapping the open tab again hides the sheet.
+    if (isMobile() && sheetOpen && tab === activeTab) { closeSheet(); return; }
+    setActiveTab(tab);
+    openSheet();
   });
+
+  // Mobile shop sheet triggers
+  if (els.shopBtn) {
+    els.shopBtn.addEventListener('click', () => {
+      if (sheetOpen) { closeSheet(); return; }
+      closeGoalsCard();
+      openSheet();
+    });
+  }
+  if (els.sheetHandle) els.sheetHandle.addEventListener('click', closeSheet);
+  els.tankCanvas.addEventListener('pointerdown', () => { if (sheetOpen) closeSheet(); }, { passive: true });
+  if (mobileQuery.addEventListener) mobileQuery.addEventListener('change', syncSheet);
+  else if (mobileQuery.addListener) mobileQuery.addListener(syncSheet);
 
   // Panel actions
   els.panelBody.addEventListener('click', (e) => {
@@ -1297,8 +1341,8 @@ function bindUI() {
   window.addEventListener('pointerdown', unlock, { once: true, passive: true });
   window.addEventListener('keydown', unlock, { once: true });
 
-  // Feed button
-  els.feedBtn.addEventListener('click', feedTank);
+  // Feed button (wrap so the click event is not passed as a tank)
+  els.feedBtn.addEventListener('click', () => feedTank());
 
   // Fish card
   els.fishCardClose.addEventListener('click', deselectFish);
@@ -1339,6 +1383,7 @@ function bindUI() {
     if (els.homePop && !els.homePop.hidden) closeHomePopover();
     else if (!els.confirmModal.hidden) closeModal(els.confirmModal);
     else if (els.goalsCard.classList.contains('show')) closeGoalsCard();
+    else if (sheetOpen) closeSheet();
     else if (selectedFishId) deselectFish();
   });
 
@@ -1373,6 +1418,7 @@ function boot() {
   state = loaded || newGameState();
   activeTab = state.introSeen ? 'fish' : 'food';
   beginState();
+  closeSheet();
   if (!state.introSeen) {
     openModal(els.introModal);
   } else {

@@ -186,6 +186,11 @@
     </div>
   </section>
 
+  <button class="mobile-shop-btn" id="shopBtn" type="button" aria-label="Open shop and fish care" aria-expanded="false" aria-controls="panelShell">
+    <span data-icon="bag"></span>
+    <span>Shop</span>
+  </button>
+
   <button class="mobile-goals-btn" id="mobileGoalsBtn" type="button" aria-label="Show starter goals" aria-expanded="false">
     <span data-icon="target"></span>
     <span>Goals</span>
@@ -207,7 +212,7 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <aside class="panel-shell" id="panelShell" aria-label="Aquarium shop and fish care">
-    <div class="sheet-handle" aria-hidden="true"></div>
+    <button class="sheet-handle" id="sheetHandle" type="button" aria-label="Hide shop"></button>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Shop and fish care"></nav>
     <div class="panel-body" id="panelBody"></div>
   </aside>
