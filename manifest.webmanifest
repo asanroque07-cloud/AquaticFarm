@@ -1,0 +1,16 @@
+{
+  "name": "AquaHaven — 3D Aquarium Tycoon",
+  "short_name": "AquaHaven",
+  "description": "AquaHaven is a cozy 3D aquarium game. Start with two goldfish and $100, then feed, breed, and sell fish to grow your aquarium.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071a26",
+  "theme_color": "#071a26",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
