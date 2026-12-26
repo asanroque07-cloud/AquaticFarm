@@ -1,7 +1,7 @@
 // AquaHaven game logic and UI.
 import {
   initScene, addFish, removeFish, clearFish, setTankScale, setTankKind, setGear, setWaterQuality,
-  setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera,
+  setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera, setRoomHomes,
 } from './scene.js';
 import {
   SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_TANKS, START_CASH,
@@ -61,6 +61,8 @@ function cacheEls() {
     'fishCardValue', 'fishCardSell', 'mobileGoalsBtn', 'mobileGoalCount', 'goalsCard', 'goalsProgress', 'goalsBar',
     'goalsList', 'toasts', 'panelShell', 'tabs', 'panelBody', 'introModal', 'introStartBtn', 'winModal', 'winStats',
     'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'musicBtn', 'tankStrip',
+    'homePop', 'homePopClose', 'homePopIco', 'homePopKind', 'homePopName', 'homePopMeta',
+    'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -279,8 +281,7 @@ function breedStatus(speciesId) {
   return { ok: true, label: 'Breed pair', reason: '' };
 }
 
-function feedStatus() {
-  const t = cur();
+function feedStatus(t = cur()) {
   const food = totalFood();
   if (!t.fish.length) return { ok: false, label: 'Feed fish', sub: 'No fish' };
   if (food <= 0) return { ok: false, label: 'Feed fish', sub: 'Buy food' };
@@ -341,6 +342,7 @@ function renderTabs() {
 
 function setActiveTab(tab) {
   activeTab = tab;
+  closeHomePopover();
   closeGoalsCard();
   renderTabs();
   els.panelBody.scrollTop = 0;
@@ -701,6 +703,8 @@ function commit(opts = {}) {
   if (goals) renderGoals();
   updateSelectedCard();
   renderTankStrip();
+  syncRoomHomes();
+  refreshHomePopover();
   saveState();
   maybeCelebrate();
 }
@@ -763,6 +767,7 @@ function buyTank(typeId) {
 
 function switchTank(id) {
   if (!state.tanks.some((t) => t.id === id) || state.currentTankId === id) return;
+  closeHomePopover();
   state.currentTankId = id;
   const t = cur();
   showCurrentTank();
@@ -797,15 +802,16 @@ function buyFood(id) {
   commit();
 }
 
-function feedTank() {
-  const status = feedStatus();
+function feedTank(tankArg) {
+  const t = tankArg || cur();
+  const status = feedStatus(t);
   if (!status.ok) {
     if (status.sub === 'Buy food') showToast('No food in the pantry. Buy some in the Food tab.', 'warn');
-    else if (status.sub === 'No fish') showToast('Add a fish before you feed the tank.', 'warn');
-    else if (status.label === 'Fish are full') showToast('Your fish are full. Wait a little before feeding again.', 'info');
+    else if (status.sub === 'No fish') showToast(`Add a fish to ${t.name} before you feed it.`, 'warn');
+    else if (status.label === 'Fish are full') showToast(`The fish in ${t.name} are full. Wait a little before feeding again.`, 'info');
+    else showToast(status.sub, 'info');
     return;
   }
-  const t = cur();
   const premium = state.food.premium > 0;
   if (premium) state.food.premium -= 1; else state.food.basic -= 1;
   const raise = premium ? 70 : 55;
@@ -819,17 +825,19 @@ function feedTank() {
   t.feedCooldown = FEED_COOLDOWN;
   state.goals.feed = true;
   state.stats.fed++;
-  spawnFoodParticles();
-  exciteFish(4);
-  checkMaturedAfterFeed();
+  if (t === cur()) {
+    spawnFoodParticles();
+    exciteFish(4);
+  }
+  checkMaturedAfterFeed(t);
   const n = t.fish.length;
   const extra = state.tanks.length > 1 ? ' Other homes wait for their own feeding.' : '';
   showToast(`${n} fish in ${t.name} fed with ${premium ? 'premium pellets' : 'flakes'}. Growth +${boost} each.${extra}`, 'good');
   commit();
 }
 
-function checkMaturedAfterFeed() {
-  for (const f of cur().fish) {
+function checkMaturedAfterFeed(tank = cur()) {
+  for (const f of tank.fish) {
     const nowStage = stageOf(f.growth);
     const prev = f._runtimeStage || nowStage;
     if (nowStage !== prev) {
@@ -881,6 +889,7 @@ function finishBreeding(tank, id) {
   if (isCur && sceneReady) syncEggs();
   if (names.length) showToast(`${names.join(' and ')} — ${names.length} new ${sp.name} fry in ${tank.name}!`, 'good');
   else showToast(`${tank.name} is full, so the fry could not stay. Sell some fish first.`, 'warn');
+  syncRoomHomes();
   saveState();
   renderHUD();
 }
@@ -959,6 +968,25 @@ function showCurrentTank() {
   applyTankVisuals();
   applyGearVisuals();
   if (sceneReady) { setWaterQuality(t.water); syncEggs(); resetCamera(); }
+  syncRoomHomes();
+}
+
+/* Other homes shown on the room rack: ["Garden Pond 600L", ...] */
+const TONE_HEX = {
+  orange: 0xff9a4d, gold: 0xffd166, violet: 0xa98cff, cyan: 0x62d9ff,
+  sky: 0x45b8ff, pink: 0xff7ab5, teal: 0x37d6c4, amber: 0xffc56d,
+};
+function syncRoomHomes() {
+  if (!sceneReady || !state) return;
+  const homes = state.tanks
+    .filter((t) => t.id !== state.currentTankId)
+    .map((t) => ({
+      id: t.id,
+      kind: tankDefOf(t).kind,
+      water: t.water,
+      fishColors: t.fish.slice(0, 4).map((f) => TONE_HEX[SPECIES[f.species].tone] || 0xffb16a),
+    }));
+  setRoomHomes(homes);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1108,6 +1136,61 @@ function renderTankStrip() {
   els.tankStrip.innerHTML = chips + add;
 }
 
+/* Home action card: shows when you click a tank or pond in the room */
+let popTankId = null;
+function homeTank() { return popTankId ? state.tanks.find((t) => t.id === popTankId) : null; }
+function fillHomePopover() {
+  const t = homeTank();
+  if (!t || t.id === state.currentTankId) { closeHomePopover(); return; }
+  const def = tankDefOf(t);
+  els.homePopIco.innerHTML = icon(def.kind === 'pond' ? 'pond' : 'tank');
+  els.homePopIco.className = 'home-pop-ico ' + (def.kind === 'pond' ? 'tone-cyan' : 'tone-teal');
+  setText(els.homePopKind, def.kind === 'pond' ? 'Pond' : 'Tank');
+  setText(els.homePopName, t.name);
+  const st = feedStatus(t);
+  const feedLine = st.ok ? 'Ready to feed' : st.label === 'Fish are full' ? 'Fish are full' : st.sub || st.label;
+  setText(els.homePopMeta, `${t.fish.length} / ${def.maxFish} fish · Water ${Math.round(t.water)}% · ${feedLine}`);
+  els.homePopFeed.disabled = !st.ok;
+  els.homePopFeed.title = st.ok ? '' : (st.reason || st.sub || st.label);
+  els.homePopView.textContent = 'View fish';
+}
+function refreshHomePopover() {
+  if (els.homePop && !els.homePop.hidden) fillHomePopover();
+}
+function openHomePopover(id, x, y) {
+  const t = state.tanks.find((tk) => tk.id === id);
+  if (!t) return;
+  popTankId = id;
+  els.homePop.hidden = false;
+  fillHomePopover();
+  const w = Math.min(278, window.innerWidth - 20);
+  els.homePop.style.width = w + 'px';
+  const h = els.homePop.offsetHeight || 184;
+  const wide = window.innerWidth > 900;
+  const panel = els.panelShell ? els.panelShell.getBoundingClientRect() : null;
+  const maxLeft = wide && panel ? panel.left - w - 12 : window.innerWidth - w - 10;
+  const left = clamp(x - w / 2, 10, Math.max(10, maxLeft));
+  const bottomLimit = !wide && panel ? panel.top - 10 : window.innerHeight - 10;
+  let top = y + 12;
+  if (top + h > bottomLimit) top = Math.max(10, y - h - 12);
+  els.homePop.style.left = left + 'px';
+  els.homePop.style.top = top + 'px';
+}
+function closeHomePopover() {
+  popTankId = null;
+  if (els.homePop) els.homePop.hidden = true;
+}
+function onHomeClick(hit, x, y) {
+  if (!hit) return;
+  closeHomePopover();
+  if (hit.add) {
+    setActiveTab('tanks');
+    showToast('Pick a tank or pond to add it to your room.', 'info');
+    return;
+  }
+  openHomePopover(hit.id, x, y);
+}
+
 /* Music button state */
 function updateMusicBtn() {
   if (!els.musicBtn) return;
@@ -1144,6 +1227,35 @@ function bindUI() {
       default: break;
     }
   });
+
+  // Home action card (a tank or pond clicked in the room)
+  if (els.homePop) {
+    els.homePopClose.addEventListener('click', closeHomePopover);
+    els.homePopView.addEventListener('click', () => {
+      const id = popTankId;
+      closeHomePopover();
+      if (id) { switchTank(id); setActiveTab('myfish'); }
+    });
+    els.homePopFeed.addEventListener('click', () => {
+      const t = homeTank();
+      if (t) feedTank(t);
+    });
+    els.homePopAddFish.addEventListener('click', () => {
+      const id = popTankId;
+      closeHomePopover();
+      if (!id) return;
+      switchTank(id);
+      setActiveTab('fish');
+    });
+    els.homePopAddTank.addEventListener('click', () => {
+      closeHomePopover();
+      setActiveTab('tanks');
+    });
+    window.addEventListener('pointerdown', (e) => {
+      if (!els.homePop.hidden && !els.homePop.contains(e.target)) closeHomePopover();
+    }, true);
+    window.addEventListener('resize', closeHomePopover);
+  }
 
   // Tank strip: switch home, or open the Tanks tab to buy another home
   if (els.tankStrip) {
@@ -1207,7 +1319,8 @@ function bindUI() {
   // Keyboard
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!els.confirmModal.hidden) closeModal(els.confirmModal);
+    if (els.homePop && !els.homePop.hidden) closeHomePopover();
+    else if (!els.confirmModal.hidden) closeModal(els.confirmModal);
     else if (els.goalsCard.classList.contains('show')) closeGoalsCard();
     else if (selectedFishId) deselectFish();
   });
@@ -1232,7 +1345,7 @@ function boot() {
   bindUI();
 
   try {
-    initScene(els.tankCanvas, { onFrame, onFishClick });
+    initScene(els.tankCanvas, { onFrame, onFishClick, onHomeClick });
     sceneReady = true;
   } catch (err) {
     showFatal(err);

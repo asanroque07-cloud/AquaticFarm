@@ -254,6 +254,30 @@ h1, h2, h3, p { margin: 0; }
 .fish-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .fish-card-foot strong { color: var(--gold); font-size: 15px; font-weight: 800; margin-left: 3px; }
 
+/* Home action card (a tank or pond clicked in the room) */
+.home-pop {
+  position: fixed; z-index: 60; padding: 13px 14px 12px; border-radius: 18px;
+  animation: cardIn 0.18s ease both;
+}
+.home-pop-close {
+  position: absolute; top: 9px; right: 9px; width: 24px; height: 24px; border-radius: 8px;
+  display: grid; place-items: center; color: var(--muted); background: rgba(255, 255, 255, 0.055);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.home-pop-close:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+.home-pop-close .ico { width: 12px; height: 12px; }
+.home-pop-head { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; padding-right: 20px; }
+.home-pop-head h3 { font-family: var(--font-display); font-size: 17px; font-weight: 700; line-height: 1.2; margin-top: 1px; }
+.home-pop-ico {
+  width: 36px; height: 36px; border-radius: 11px; flex: 0 0 auto; display: grid; place-items: center;
+  background: rgba(55, 214, 196, 0.14); color: #74ebdd;
+}
+.home-pop-ico .ico { width: 19px; height: 19px; }
+.home-pop-ico.tone-cyan { background: rgba(98, 217, 255, 0.14); color: #8fe8ff; }
+.home-pop-meta { font-size: 11px; font-weight: 600; line-height: 1.45; color: var(--muted); margin-bottom: 10px; }
+.home-pop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.home-pop-actions .btn { height: 33px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; }
+
 /* Goals */
 .goals-card {
   position: fixed; left: 20px; bottom: 20px; z-index: 25; width: 292px; padding: 14px 14px 11px;
