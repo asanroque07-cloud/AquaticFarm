@@ -213,7 +213,8 @@
   <noscript>AquaHaven needs JavaScript to run.</noscript>
   <script type="module" src="game.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
+    // The Android app bundles its files locally, so only the website needs the offline cache.
+    if ('serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net') {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function () {});
       });
