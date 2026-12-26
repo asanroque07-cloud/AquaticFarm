@@ -11,6 +11,12 @@ const TAU = Math.PI * 2;
 let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
 let pondGroup = null, pondWaterMat = null, pondPads = [], pondRipples = [];
 let tankKind = 'tank';
+// Shelf rack in the room that shows the other homes (tanks and ponds)
+const RACK = { cols: [6.75, 8.65], rows: [-2.9, -0.35, 2.2], z: -2.6, w: 1.7, h: 2.0, d: 1.0 };
+const RACK_X_MAX = 10.2;
+let rackGroup = null, roomHomesGroup = null, roomSlotCount = 0;
+let homeHits = [], roomFishAnim = [];
+let onHomeClickCb = null;
 let waterBodyMat, waterSurfaceMat, waterSurfaceGeo, waterSurfacePositions, waterSurfaceBase;
 let interiorLight, ledOn = false;
 let filterProps, heaterProps, airProps, ledProps, filterBubbles, airBubbles;
@@ -83,10 +89,11 @@ function std(color, opts = {}) {
 /* ------------------------------------------------------------------ */
 /* Init                                                                */
 /* ------------------------------------------------------------------ */
-export function initScene(canvas, { onFrame, onFishClick } = {}) {
+export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   canvasEl = canvas;
   onFrameCb = onFrame;
   onFishClickCb = onFishClick;
+  onHomeClickCb = onHomeClick || null;
 
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -103,6 +110,7 @@ export function initScene(canvas, { onFrame, onFishClick } = {}) {
   buildFinGeometries();
   buildLights();
   buildRoomAndTank();
+  buildRack();
   buildFishHighlight();
   buildFoodPoints();
   bindControls();
@@ -538,6 +546,183 @@ function buildBackdrop(floorY) {
   wallMesh.position.set(0, floorY + 15, 0);
   wallMesh.renderOrder = -5;
   scene.add(wallMesh);
+}
+
+/* Rack on the right side of the room. It shows the other tanks and ponds
+   you own, plus a clickable empty slot to add a new home. */
+function buildRack() {
+  rackGroup = new THREE.Group();
+  scene.add(rackGroup);
+  const wood = std(0x3a2820, { rough: 0.55, metal: 0.05 });
+  const woodDark = std(0x2a1b15, { rough: 0.6, metal: 0.05 });
+  const cx = (RACK.cols[0] + RACK.cols[1]) / 2;
+  const spanW = (RACK.cols[1] - RACK.cols[0]) + RACK.w + 0.6;
+  const backZ = RACK.z - RACK.d / 2 - 0.26;
+  addBox(rackGroup, spanW, 8.2, 0.14, cx, 0.95, backZ, woodDark, { receive: true });
+  addBox(rackGroup, 0.16, 8.2, RACK.d + 0.6, cx - spanW / 2 + 0.08, 0.95, RACK.z - 0.1, wood, { cast: true });
+  addBox(rackGroup, 0.16, 8.2, RACK.d + 0.6, cx + spanW / 2 - 0.08, 0.95, RACK.z - 0.1, wood, { cast: true });
+  addBox(rackGroup, spanW, 0.18, RACK.d + 0.6, cx, 5.05, RACK.z - 0.1, wood, { cast: true });
+  for (const y of RACK.rows) {
+    addBox(rackGroup, spanW - 0.2, 0.14, RACK.d + 0.5, cx, y - 0.07, RACK.z - 0.08, wood, { cast: true, receive: true });
+  }
+  // A soft lamp so the shelf tanks read well in the dark room
+  const lamp = new THREE.PointLight(0xaee6ff, 16, 9, 2);
+  lamp.position.set(cx, 2.6, RACK.z + 1.4);
+  rackGroup.add(lamp);
+  roomHomesGroup = new THREE.Group();
+  rackGroup.add(roomHomesGroup);
+}
+
+function disposeDeep(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) m.dispose();
+    }
+  });
+}
+
+function addMiniFish(parent, color, x, y, z) {
+  const g = new THREE.Group();
+  const mat = std(color, { rough: 0.42, metal: 0.1 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat);
+  body.scale.set(0.17, 0.095, 0.07);
+  g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 6), mat);
+  tail.rotation.z = Math.PI / 2;
+  tail.position.x = -0.19;
+  tail.scale.z = 0.45;
+  g.add(tail);
+  g.position.set(x, y, z);
+  parent.add(g);
+  roomFishAnim.push({ mesh: g, x0: x, phase: rand(0, TAU), speed: rand(0.5, 0.9), amp: rand(0.1, 0.22) });
+}
+
+function buildMiniHome(home, x, y, z, parent) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  const w = RACK.w, h = RACK.h, d = RACK.d;
+  const hit = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.16, h + 0.2, d + 0.45),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+  );
+  hit.position.y = h / 2;
+  hit.userData.homeId = home.id;
+  g.add(hit);
+  homeHits.push(hit);
+
+  const frameMat = std(0x0c1e27, { rough: 0.45, metal: 0.4 });
+  const dirty = clamp((70 - (Number(home.water) || 100)) / 55, 0, 1);
+  const waterCol = new THREE.Color(0x27a3cf).lerp(new THREE.Color(0x55784a), dirty);
+  const waterMat = new THREE.MeshBasicMaterial({ color: waterCol, transparent: true, opacity: 0.4 + dirty * 0.2, depthWrite: false });
+  waterMat.toneMapped = false;
+  const cols = home.fishColors && home.fishColors.length ? home.fishColors : [0xffb16a];
+
+  if (home.kind === 'pond') {
+    // Small round stone pond bowl
+    addCyl(g, 0.86, 0.72, 0.78, 0, 0.39, 0, std(0x6f7d82, { rough: 0.92, metal: 0.03 }), { seg: 26 });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.13, 10, 30), std(0x8b9799, { rough: 0.9, metal: 0.03 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.8;
+    g.add(rim);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(0.74, 30), waterMat);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.8;
+    water.renderOrder = 4;
+    g.add(water);
+    for (const [px, pz, r] of [[-0.3, 0.14, 0.2], [0.27, -0.22, 0.16]]) {
+      const pad = new THREE.Mesh(
+        new THREE.CircleGeometry(r, 12, 0.4, TAU - 0.8),
+        std(0x3fb871, { rough: 0.7, metal: 0.03, side: THREE.DoubleSide })
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(px, 0.815, pz);
+      g.add(pad);
+    }
+    cols.slice(0, 3).forEach((c, i) => addMiniFish(g, c, -0.22 + i * 0.26, 0.86, 0.22 - i * 0.2));
+  } else {
+    // Small glass tank
+    addBox(g, w + 0.12, 0.12, d + 0.12, 0, 0.06, 0, frameMat);
+    addBox(g, w + 0.08, 0.07, d + 0.08, 0, h, 0, frameMat);
+    const glass = addBox(g, w, h - 0.12, d, 0, h / 2 + 0.02, 0, new THREE.MeshBasicMaterial({ color: 0xa7e6ff, transparent: true, opacity: 0.1, depthWrite: false }));
+    glass.renderOrder = 8;
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h - 0.12, d)),
+      new THREE.LineBasicMaterial({ color: 0xbbeeff, transparent: true, opacity: 0.3, depthWrite: false })
+    );
+    edges.position.y = h / 2 + 0.02;
+    g.add(edges);
+    addBox(g, w - 0.1, 0.14, d - 0.1, 0, 0.19, 0, std(0xd9b57d, { rough: 0.95, metal: 0 }));
+    const wh = h * 0.72;
+    const water = addBox(g, w - 0.12, wh, d - 0.12, 0, 0.26 + wh / 2, 0, waterMat);
+    water.renderOrder = 3;
+    cols.slice(0, 4).forEach((c, i) => addMiniFish(g, c, -0.34 + (i % 2) * 0.6, 0.6 + Math.floor(i / 2) * 0.5, -0.18 + i * 0.12));
+  }
+}
+
+function buildAddSlot(x, y, z, parent) {
+  const w = RACK.w, h = RACK.h, d = RACK.d;
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  const hit = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.16, h + 0.2, d + 0.45),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+  );
+  hit.position.y = h / 2;
+  hit.userData.homeAdd = true;
+  g.add(hit);
+  homeHits.push(hit);
+  const pane = addBox(g, w, h, d, 0, h / 2, 0, new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.06, depthWrite: false }));
+  pane.renderOrder = 8;
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)),
+    new THREE.LineBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.55, depthWrite: false })
+  );
+  edges.position.y = h / 2;
+  g.add(edges);
+  const plusMat = new THREE.MeshBasicMaterial({ color: 0x8fe9ff });
+  plusMat.toneMapped = false;
+  addBox(g, 0.62, 0.1, 0.07, 0, h / 2, d / 2 + 0.03, plusMat);
+  addBox(g, 0.1, 0.62, 0.07, 0, h / 2, d / 2 + 0.03, plusMat);
+}
+
+/** Show the other homes on the room rack. homes: [{ id, kind, water, fishColors }] */
+export function setRoomHomes(homes) {
+  if (!roomHomesGroup) return;
+  for (const c of [...roomHomesGroup.children]) {
+    roomHomesGroup.remove(c);
+    disposeDeep(c);
+  }
+  homeHits = [];
+  roomFishAnim = [];
+  const list = Array.isArray(homes) ? homes.slice(0, 6) : [];
+  let i = 0;
+  for (const h of list) {
+    buildMiniHome(h, RACK.cols[i % 2], RACK.rows[Math.floor(i / 2)], RACK.z, roomHomesGroup);
+    i++;
+  }
+  if (i < 6) {
+    // First free slot: click it to add a new tank or pond
+    buildAddSlot(RACK.cols[i % 2], RACK.rows[Math.floor(i / 2)], RACK.z, roomHomesGroup);
+    i++;
+  }
+  roomSlotCount = i;
+  applyCamera();
+}
+
+function pickHomeAt(clientX, clientY) {
+  if (!homeHits.length) return null;
+  const rect = canvasEl.getBoundingClientRect();
+  ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(homeHits, false);
+  if (!hits.length) return null;
+  const ud = hits[0].object.userData;
+  return ud.homeAdd ? { add: true } : { id: ud.homeId };
 }
 
 /* Garden pond: a round stone pool that replaces the glass tank for pond homes. */
@@ -1321,6 +1506,7 @@ function applyCamera() {
   const f = 0.9 + 0.1 * sx;
   const base = 15.6 * f;
   let rFit;
+  let targetX = 0;
   let targetY = mobile ? (pond ? 1.5 : 0.72) : (pond ? 1.5 : 0.7);
   if (mobile) {
     rFit = base * Math.max(1, 1.08 / aspect);
@@ -1331,6 +1517,13 @@ function applyCamera() {
     const stageW = Math.max(320, w - panelW - 16);
     const fit = (12.2 * sx * h) / (10.137 * f * stageW);
     rFit = base * Math.max(1, fit);
+    // When the room rack is shown, fit the main tank and the rack side by side.
+    if (roomSlotCount > 0) {
+      const left = -4.8 * sx;
+      const totalW = (RACK_X_MAX - left) * 1.06;
+      rFit = Math.max(rFit, base * Math.max(1, (totalW * h) / (10.137 * f * stageW)));
+      targetX = clamp((left + RACK_X_MAX) / 2, -6, 6);
+    }
     // Pan vertically so the tank sits between the top hint and the starter goals card.
     const px = h / (2 * rFit * Math.tan(THREE.MathUtils.degToRad(18)));
     const topLimit = 130;
@@ -1346,7 +1539,7 @@ function applyCamera() {
     targetY = bottomMax >= topMin ? clamp(pond ? 1.5 : 0.7, topMin, bottomMax) : topMin;
   }
   const r = rFit * cam.zoom;
-  cam.target.set(0, targetY, 0);
+  cam.target.set(targetX, targetY, 0);
   // Ponds sit low, so look down a little more to see the water and fish.
   const el = pond ? Math.max(cam.el, 0.34) : cam.el;
   const ce = Math.cos(el), se = Math.sin(el);
@@ -1456,7 +1649,7 @@ function bindControls() {
         const now = performance.now();
         if (now - lastHoverAt > 70) {
           lastHoverAt = now;
-          setHoverFish(pickFishAt(e.clientX, e.clientY));
+          setHoverFish(pickHomeAt(e.clientX, e.clientY) || pickFishAt(e.clientX, e.clientY));
         }
       }
       return;
@@ -1494,8 +1687,13 @@ function bindControls() {
       // or clears the selection when that point is open water.
       if (wasDrag && !wasDrag.active && e.type === 'pointerup') {
         setHoverFish(false);
-        const id = pickFishAt(wasDrag.x, wasDrag.y);
-        if (onFishClickCb) onFishClickCb(id);
+        const home = pickHomeAt(wasDrag.x, wasDrag.y);
+        if (home) {
+          if (onHomeClickCb) onHomeClickCb(home, wasDrag.x, wasDrag.y);
+        } else {
+          const id = pickFishAt(wasDrag.x, wasDrag.y);
+          if (onFishClickCb) onFishClickCb(id);
+        }
       }
     } else {
       // A finger lifted during a pinch. The remaining finger keeps looking around,
@@ -1581,6 +1779,13 @@ function updateVisuals(dt, t) {
       pos.setXYZ(i, d.x0 + Math.sin(t * 1.9 + d.phase) * d.wobble, d.y, d.z0 + Math.cos(t * 1.4 + d.phase) * d.wobble);
     }
     pos.needsUpdate = true;
+  }
+
+  // Tiny fish in the room rack
+  for (const f of roomFishAnim) {
+    const s = Math.sin(t * f.speed + f.phase);
+    f.mesh.position.x = f.x0 + s * f.amp;
+    f.mesh.rotation.y = Math.cos(t * f.speed + f.phase) >= 0 ? 0 : Math.PI;
   }
 
   // Plants sway
