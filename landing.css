@@ -146,6 +146,7 @@ main { position: relative; z-index: 2; }
 .cta-row { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }
 .btn-install, .btn-play {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  text-decoration: none;
   min-height: 56px; padding: 0 26px;
   border-radius: 18px;
   font-size: 15.5px; font-weight: 800; letter-spacing: 0.1px;
@@ -178,6 +179,13 @@ main { position: relative; z-index: 2; }
 .btn-play .ico { font-size: 15px; color: var(--gold); }
 
 .cta-note { margin-top: 12px; font-size: 13px; color: var(--soft); }
+.how-link {
+  margin-top: 8px; padding: 0;
+  font-size: 13px; font-weight: 700; color: #8fe9dc;
+  text-decoration: underline; text-decoration-color: rgba(143, 233, 220, 0.4);
+  text-underline-offset: 3px;
+}
+.how-link:hover { color: #fff; }
 
 .perks { list-style: none; padding: 0; margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; font-weight: 600; color: #b9d6e1; }
 .perks li { display: inline-flex; align-items: center; gap: 8px; }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071a26">
-  <meta name="description" content="AquaHaven is a cozy 3D aquarium game app. Install it on your phone and raise goldfish, breed a pair, and build many tanks and ponds.">
+  <meta name="description" content="Download AquaHaven, a cozy 3D aquarium game app for Android. Install the app file, then raise goldfish, breed a pair, and build many tanks and ponds offline.">
   <title>AquaHaven — 3D Aquarium Game App</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
@@ -37,21 +37,22 @@
   <main>
     <section class="hero">
       <div class="hero-copy">
-        <span class="pill"><i></i>Cozy 3D aquarium game</span>
+        <span class="pill"><i></i>Cozy 3D aquarium game · Android app</span>
         <h1>Raise goldfish.<br>Grow a <em>little ocean.</em></h1>
         <p class="lead">Start with two goldfish and $100. Feed them, breed a pair, and sell the fry. Then fill your room with bigger tanks, garden ponds, and rare fish.</p>
 
         <div class="cta-row">
-          <button class="btn-install" id="installBtn" type="button">
+          <a class="btn-install" id="downloadBtn" href="downloads/AquaHaven.apk" download="AquaHaven.apk" type="application/vnd.android.package-archive">
             <span class="btn-ico" data-ico="download"></span>
-            <span id="installLabel">Install the app</span>
-          </button>
+            <span>Download for Android</span>
+          </a>
           <a class="btn-play" href="play.html">
             <span class="btn-ico" data-ico="play"></span>
             Play in browser
           </a>
         </div>
-        <p class="cta-note" id="installNote">Free. Installs to your home screen. Works offline.</p>
+        <p class="cta-note" id="installNote">Android app file (.apk), 1.0 MB. Free. Works offline.</p>
+        <button class="how-link" id="howBtn" type="button" aria-expanded="false" aria-controls="installHelp">How to install</button>
 
         <div class="install-help" id="installHelp" hidden>
           <div class="help-head">
@@ -60,36 +61,37 @@
           </div>
           <div class="help-grid">
             <div class="help-item" data-os="android">
-              <span class="help-tag">Android (Chrome)</span>
+              <span class="help-tag">Android phone and tablet</span>
               <ol>
-                <li>Tap the <b>menu</b> button (three dots, top right).</li>
-                <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
-                <li>Confirm <b>Install</b>. AquaHaven appears on your home screen.</li>
+                <li>Tap <b>Download for Android</b> and wait for the file to finish.</li>
+                <li>Open <b>AquaHaven.apk</b> from your downloads or the notification bar.</li>
+                <li>If your phone asks, allow <b>Install unknown apps</b> for your browser or Files app.</li>
+                <li>Tap <b>Install</b>, then <b>Open</b>. The game runs offline.</li>
               </ol>
             </div>
             <div class="help-item" data-os="ios">
-              <span class="help-tag">iPhone and iPad (Safari)</span>
+              <span class="help-tag">iPhone and iPad</span>
               <ol>
-                <li>Tap the <b>Share</b> button (square with an arrow).</li>
-                <li>Scroll and tap <b>Add to Home Screen</b>.</li>
-                <li>Tap <b>Add</b>. AquaHaven appears on your home screen.</li>
+                <li>The download file is for Android phones only.</li>
+                <li>To add the game on iPhone or iPad, tap <b>Play in browser</b>.</li>
+                <li>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
               </ol>
             </div>
             <div class="help-item" data-os="desktop">
               <span class="help-tag">Computer</span>
               <ol>
-                <li>Look for the <b>install</b> icon (a screen with a down arrow) at the right of the address bar.</li>
-                <li>Click <b>Install</b>. AquaHaven opens in its own window.</li>
-                <li>Or use the browser menu and pick <b>Install AquaHaven</b>.</li>
+                <li>The app file is for Android phones.</li>
+                <li>Copy <b>AquaHaven.apk</b> to an Android phone, then open it there to install.</li>
+                <li>Or tap <b>Play in browser</b> to play on your computer.</li>
               </ol>
             </div>
           </div>
         </div>
 
         <ul class="perks">
-          <li><span class="dot"></span>Full screen, no address bar</li>
+          <li><span class="dot"></span>Real Android app file (.apk)</li>
+          <li><span class="dot"></span>Works offline, no account</li>
           <li><span class="dot"></span>Your progress stays on your device</li>
-          <li><span class="dot"></span>No account needed</li>
         </ul>
       </div>
 
