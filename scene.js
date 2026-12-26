@@ -9,6 +9,8 @@ const ROOT_Y = -0.55;                  // tank group height in the room
 const TAU = Math.PI * 2;
 
 let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
+let pondGroup = null, pondWaterMat = null, pondPads = [], pondRipples = [];
+let tankKind = 'tank';
 let waterBodyMat, waterSurfaceMat, waterSurfaceGeo, waterSurfacePositions, waterSurfaceBase;
 let interiorLight, ledOn = false;
 let filterProps, heaterProps, airProps, ledProps, filterBubbles, airBubbles;
@@ -32,6 +34,8 @@ const C_WATER_CLEAN = new THREE.Color(0x1497c4);
 const C_WATER_DIRTY = new THREE.Color(0x5b7a4a);
 const C_SURF_CLEAN = new THREE.Color(0x7bd8ff);
 const C_SURF_DIRTY = new THREE.Color(0x9aa766);
+const C_POND_CLEAN = new THREE.Color(0x27a3cf);
+const C_POND_DIRTY = new THREE.Color(0x55784a);
 
 const fg = {};
 
@@ -172,6 +176,9 @@ function buildRoomAndTank() {
   floor.position.y = FLOOR_Y;
   floor.receiveShadow = true;
   scene.add(floor);
+
+  // Room backdrop behind the tank: wallpaper wall with glowing windows
+  buildBackdrop(FLOOR_Y);
 
   // Soft glow on the floor under the tank
   const glowTex = canvasTex(128, (ctx, s) => {
@@ -425,10 +432,259 @@ function buildRoomAndTank() {
   // Interior light
   interiorLight = new THREE.PointLight(0xbfefff, 22, 13, 2);
   interiorLight.position.set(0, 3.05, 0.55);
-  tankGroup.add(interiorLight);
+  tankRoot.add(interiorLight);
 
   buildGearProps();
   buildEggs();
+  buildPond();
+}
+
+/* Room wall: a tall cylinder around the scene, seen from the inside. */
+function buildBackdrop(floorY) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const ctx = c.getContext('2d');
+  const W2 = c.width, H2 = c.height;
+  // Wall colour: deep night blue at the top, a little lighter near the floor.
+  const wall = ctx.createLinearGradient(0, 0, 0, H2);
+  wall.addColorStop(0, '#030c16');
+  wall.addColorStop(0.45, '#0a2130');
+  wall.addColorStop(0.8, '#103044');
+  wall.addColorStop(1, '#071923');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, W2, H2);
+  // Subtle wallpaper stripes
+  for (let x = 0; x < W2; x += 32) {
+    ctx.fillStyle = 'rgba(140,210,240,0.035)';
+    ctx.fillRect(x, 0, 12, H2);
+  }
+  // Wainscot along the bottom
+  ctx.fillStyle = '#061822';
+  ctx.fillRect(0, 425, W2, H2 - 425);
+  ctx.fillStyle = 'rgba(150,220,245,0.14)';
+  ctx.fillRect(0, 425, W2, 3);
+
+  // Four tall arched windows per tile
+  for (let i = 0; i < 4; i++) {
+    const cx = 128 + i * 256;
+    const top = 232, bottom = 422, hw = 62;
+    // Glow around the window
+    const glow = ctx.createRadialGradient(cx, (top + bottom) / 2, 20, cx, (top + bottom) / 2, 190);
+    glow.addColorStop(0, 'rgba(120,200,240,0.22)');
+    glow.addColorStop(1, 'rgba(120,200,240,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - 200, top - 150, 400, bottom - top + 200);
+    // Frame
+    ctx.fillStyle = '#0a2230';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw - 10, bottom + 16);
+    ctx.lineTo(cx - hw - 10, top + 46);
+    ctx.quadraticCurveTo(cx, top - 44, cx + hw + 10, top + 46);
+    ctx.lineTo(cx + hw + 10, bottom + 16);
+    ctx.closePath();
+    ctx.fill();
+    // Night sky glass
+    const sky = ctx.createLinearGradient(0, top, 0, bottom);
+    sky.addColorStop(0, '#0d3a5c');
+    sky.addColorStop(0.55, '#2a7ba7');
+    sky.addColorStop(1, '#7ccbe4');
+    ctx.fillStyle = sky;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, bottom);
+    ctx.lineTo(cx - hw, top + 46);
+    ctx.quadraticCurveTo(cx, top - 30, cx + hw, top + 46);
+    ctx.lineTo(cx + hw, bottom);
+    ctx.closePath();
+    ctx.fill();
+    // Moon and stars
+    ctx.fillStyle = 'rgba(230,248,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(cx + 26, top + 30, 9, 0, TAU);
+    ctx.fill();
+    for (let s = 0; s < 9; s++) {
+      ctx.fillStyle = `rgba(220,245,255,${0.35 + Math.random() * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(cx - 48 + Math.random() * 96, top + 18 + Math.random() * 110, 1.4, 0, TAU);
+      ctx.fill();
+    }
+    // Water line at the bottom of the window (it is a rainy night)
+    ctx.fillStyle = 'rgba(20,60,84,0.45)';
+    ctx.fillRect(cx - hw, bottom - 34, hw * 2, 34);
+    // Mullions
+    ctx.strokeStyle = '#0b2432';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(cx, top - 6);
+    ctx.lineTo(cx, bottom);
+    ctx.moveTo(cx - hw, top + 104);
+    ctx.lineTo(cx + hw, top + 104);
+    ctx.moveTo(cx - hw, top + 158);
+    ctx.lineTo(cx + hw, top + 158);
+    ctx.stroke();
+    // Sill
+    ctx.fillStyle = '#123246';
+    ctx.fillRect(cx - hw - 18, bottom + 2, hw * 2 + 36, 9);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(5, 1);
+  const wallGeo = new THREE.CylinderGeometry(30, 30, 30, 64, 1, true);
+  const wallMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false });
+  wallMat.toneMapped = false;
+  const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+  wallMesh.position.set(0, floorY + 15, 0);
+  wallMesh.renderOrder = -5;
+  scene.add(wallMesh);
+}
+
+/* Garden pond: a round stone pool that replaces the glass tank for pond homes. */
+function buildPond() {
+  const R = 3.9;
+  pondGroup = new THREE.Group();
+  pondGroup.visible = false;
+  tankRoot.add(pondGroup);
+
+  const stone = std(0x6f7d82, { rough: 0.92, metal: 0.03 });
+  const stoneDark = std(0x3d4a51, { rough: 0.95, metal: 0.03 });
+  const stoneLight = std(0x95a1a2, { rough: 0.9, metal: 0.03 });
+
+  // Round stone base and basin
+  addCyl(pondGroup, R + 0.5, R + 0.66, 2.95, 0, -1.48, 0, stoneDark, { cast: true, receive: true, seg: 44 });
+  addCyl(pondGroup, R + 0.36, R + 0.44, 0.3, 0, -0.04, 0, stone, { cast: true, receive: true, seg: 44 });
+
+  // Inner basin wall and floor
+  const wall = new THREE.Mesh(
+    new THREE.CylinderGeometry(R + 0.02, R - 0.12, 3.24, 52, 1, true),
+    std(0x33434b, { rough: 0.95, metal: 0.02, side: THREE.DoubleSide })
+  );
+  wall.position.y = SAND + 1.62;
+  pondGroup.add(wall);
+  const bed = new THREE.Mesh(
+    new THREE.CircleGeometry(R - 0.08, 44),
+    std(0x4c5a55, { rough: 0.95, metal: 0.02 })
+  );
+  bed.rotation.x = -Math.PI / 2;
+  bed.position.y = SAND + 0.03;
+  bed.receiveShadow = true;
+  pondGroup.add(bed);
+
+  // Stone rim: a ring plus cap stones
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.16, 0.3, 14, 72), stone);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = WATER + 0.22;
+  rim.castShadow = true;
+  rim.receiveShadow = true;
+  pondGroup.add(rim);
+  const capGeo = new THREE.BoxGeometry(0.66, 0.22, 0.46);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
+    const cap = new THREE.Mesh(capGeo, i % 3 === 0 ? stoneLight : i % 3 === 1 ? stone : stoneDark);
+    cap.position.set(Math.cos(a) * (R + 0.16), WATER + 0.4, Math.sin(a) * (R + 0.16));
+    cap.rotation.y = -a;
+    cap.castShadow = true;
+    pondGroup.add(cap);
+  }
+  // A few rocks on the ground beside the pond
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  for (const [a, dist, sc] of [[0.5, R + 0.95, 0.4], [2.5, R + 1.0, 0.32], [4.4, R + 0.9, 0.36], [5.4, R + 1.05, 0.28]]) {
+    const rock = new THREE.Mesh(rockGeo, stone);
+    rock.position.set(Math.cos(a) * dist, -0.1, Math.sin(a) * dist);
+    rock.scale.set(sc, sc * 0.7, sc);
+    rock.rotation.y = a;
+    rock.castShadow = true;
+    pondGroup.add(rock);
+  }
+
+  // Water surface
+  const waterGeo = new THREE.CircleGeometry(R, 60);
+  pondWaterMat = new THREE.MeshPhysicalMaterial({
+    color: C_POND_CLEAN.clone(), transparent: true, opacity: 0.64, roughness: 0.08, metalness: 0.05,
+    clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const water = new THREE.Mesh(waterGeo, pondWaterMat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = WATER;
+  water.renderOrder = 4;
+  pondGroup.add(water);
+
+  // Ripple rings drifting on the water
+  const rippleMat = new THREE.MeshBasicMaterial({ color: 0xcdf3ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  for (let i = 0; i < 4; i++) {
+    const a = rand(0, TAU), d = rand(0.5, R - 1.1);
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.4, 32), rippleMat.clone());
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(Math.cos(a) * d, WATER + 0.012, Math.sin(a) * d);
+    m.renderOrder = 5;
+    pondGroup.add(m);
+    pondRipples.push({ mesh: m, phase: rand(0, TAU), speed: rand(0.5, 0.9) });
+  }
+
+  // Lily pads with two lotus flowers
+  const padCols = [0x2f9c5e, 0x3fb871, 0x267f52];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + rand(-0.3, 0.3);
+    const d = rand(R * 0.34, R * 0.8);
+    const pad = new THREE.Group();
+    pad.position.set(Math.cos(a) * d, WATER + 0.035, Math.sin(a) * d);
+    pad.rotation.y = rand(0, TAU);
+    const r = rand(0.34, 0.56);
+    const leaf = new THREE.Mesh(
+      new THREE.CircleGeometry(r, 16, 0.4, TAU - 0.8),
+      std(padCols[i % padCols.length], { rough: 0.7, metal: 0.03, side: THREE.DoubleSide })
+    );
+    leaf.rotation.x = -Math.PI / 2;
+    pad.add(leaf);
+    pondGroup.add(pad);
+    pondPads.push({ mesh: pad, baseY: WATER + 0.035, phase: rand(0, TAU) });
+    if (i === 1 || i === 5) {
+      const flower = new THREE.Group();
+      const petalMat = std(i === 1 ? 0xffb7d2 : 0xfff0f5, { rough: 0.55, metal: 0.02 });
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), std(0xffd166, { rough: 0.5, metal: 0.05 }));
+      core.position.y = 0.09;
+      flower.add(core);
+      for (let p = 0; p < 7; p++) {
+        const pa = (p / 7) * TAU;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), petalMat);
+        petal.scale.set(0.62, 0.42, 1.25);
+        petal.position.set(Math.cos(pa) * 0.16, 0.06, Math.sin(pa) * 0.16);
+        petal.rotation.y = -pa + Math.PI / 2;
+        petal.rotation.x = -0.5;
+        flower.add(petal);
+      }
+      flower.position.set(rand(-0.1, 0.1), 0.03, rand(-0.1, 0.1));
+      pad.add(flower);
+    }
+  }
+
+  // Reeds at the back of the pond
+  const reedDefs = [
+    { a: 2.35, d: R - 0.5, n: 9, h: [2.3, 3.3], cols: [0x2f9c6d, 0x49b97f] },
+    { a: 3.6, d: R - 0.45, n: 8, h: [2.0, 3.0], cols: [0x2b8f66, 0x5cc98a] },
+    { a: 1.35, d: R - 0.6, n: 6, h: [1.7, 2.5], cols: [0x338f62, 0x4fc085] },
+    { a: 5.8, d: R - 0.55, n: 6, h: [1.6, 2.4], cols: [0x2f9c6d, 0x77cf8d] },
+  ];
+  for (const rd of reedDefs) {
+    const grp = new THREE.Group();
+    grp.position.set(Math.cos(rd.a) * rd.d, SAND + 0.02, Math.sin(rd.a) * rd.d);
+    pondGroup.add(grp);
+    for (let i = 0; i < rd.n; i++) {
+      const ang = (i / rd.n) * TAU + rand(-0.4, 0.4);
+      const hgt = rand(rd.h[0], rd.h[1]);
+      const mesh = new THREE.Mesh(
+        makeLeafGeometry(hgt, hgt * 0.1 + 0.04, rand(0.06, 0.18)),
+        std(rd.cols[Math.floor(Math.random() * rd.cols.length)], { rough: 0.78, metal: 0.02, side: THREE.DoubleSide })
+      );
+      mesh.position.set(Math.sin(ang) * 0.08, 0, Math.cos(ang) * 0.08);
+      mesh.rotation.y = ang;
+      const baseTilt = rand(-0.08, 0.08);
+      mesh.rotation.z = baseTilt;
+      leafSway.push({ mesh, base: baseTilt, phase: rand(0, TAU), amp: rand(0.03, 0.06) });
+      grp.add(mesh);
+    }
+  }
 }
 
 function makeLeafGeometry(height, width, bend) {
@@ -775,15 +1031,27 @@ function createFishModel(fish) {
 function getBounds() {
   const sx = tankRoot ? tankRoot.scale.x : 1;
   const sz = tankRoot ? tankRoot.scale.z : 1;
+  if (tankKind === 'pond') {
+    // Round swimming zone inside the pond rim
+    const rx = 3.9 * 0.82 * sx, rz = 3.9 * 0.82 * sz;
+    return { pond: true, rx, rz, x: rx, zMin: -rz, zMax: rz, yMin: 1.0, yMax: 3.2 };
+  }
   return { x: 3.05 * sx, zMin: -0.92 * sz, zMax: 1.32 * sz, yMin: 0.95, yMax: 2.95 };
+}
+// Random point in the swimming zone, scaled by margin (0..1).
+function randomXZ(b, margin) {
+  if (b.pond) {
+    const a = rand(0, TAU), r = Math.sqrt(Math.random()) * margin;
+    return [Math.cos(a) * r * b.rx, Math.sin(a) * r * b.rz];
+  }
+  return [rand(-b.x + margin, b.x - margin), rand(b.zMin + margin, b.zMax - margin)];
 }
 function pickTarget(rt, high) {
   const b = getBounds();
   let tx = 0, ty = 1.8, tz = 0.2;
   for (let i = 0; i < 8; i++) {
-    tx = rand(-b.x + 0.25, b.x - 0.25);
-    tz = rand(b.zMin + 0.28, b.zMax - 0.28);
-    ty = high ? rand(2.4, 2.92) : rand(b.yMin + 0.1, b.yMax);
+    [tx, tz] = randomXZ(b, b.pond ? 0.94 : 1);
+    ty = high ? rand(2.5, b.yMax - 0.05) : rand(b.yMin + 0.1, b.yMax);
     if (Math.hypot(tx - rt.pos.x, ty - rt.pos.y, tz - rt.pos.z) > 1.25) break;
   }
   rt.target.set(tx, ty, tz);
@@ -803,9 +1071,8 @@ export function addFish(fish, opts = {}) {
       clamp(tmpV.z + rand(0.25, 0.65), b.zMin + 0.35, b.zMax - 0.3)
     );
   } else {
-    pos = new THREE.Vector3(
-      rand(-b.x * 0.62, b.x * 0.62), rand(b.yMin + 0.35, b.yMax - 0.3), rand(b.zMin + 0.3, b.zMax * 0.55)
-    );
+    const [px, pz] = randomXZ(b, 0.6);
+    pos = new THREE.Vector3(px, rand(b.yMin + 0.35, b.yMax - 0.3), pz);
   }
   const rt = {
     ...parts, fish, id: fish.id, pos,
@@ -816,7 +1083,8 @@ export function addFish(fish, opts = {}) {
   };
   pickTarget(rt, false);
   if (opts.spawn) {
-    rt.target.set(rand(-b.x + 0.3, b.x - 0.3), rand(1.6, b.yMax - 0.1), rand(b.zMin + 0.4, b.zMax - 0.4));
+    const [tx, tz] = randomXZ(b, 0.75);
+    rt.target.set(tx, rand(1.6, b.yMax - 0.1), tz);
   }
   rt.root.position.copy(rt.pos);
   rt.root.rotation.order = 'YXZ';
@@ -845,7 +1113,10 @@ function updateFish(rt, dt, t) {
   let tx = rt.target.x, ty = high ? clamp(rt.target.y, 2.38, 2.92) : rt.target.y, tz = rt.target.z;
   let dx = tx - rt.pos.x, dy = ty - rt.pos.y, dz = tz - rt.pos.z;
   let dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (dist < 0.5 || rt.target.x < -b.x || rt.target.x > b.x || rt.target.z < b.zMin - 0.08 || rt.target.z > b.zMax + 0.08 || rt.target.y < b.yMin - 0.15 || rt.target.y > b.yMax + 0.15) {
+  const targetOut = b.pond
+    ? Math.hypot(rt.target.x / b.rx, rt.target.z / b.rz) > 0.98 || rt.target.y < b.yMin - 0.15 || rt.target.y > b.yMax + 0.15
+    : rt.target.x < -b.x || rt.target.x > b.x || rt.target.z < b.zMin - 0.08 || rt.target.z > b.zMax + 0.08 || rt.target.y < b.yMin - 0.15 || rt.target.y > b.yMax + 0.15;
+  if (dist < 0.5 || targetOut) {
     pickTarget(rt, high);
     tx = rt.target.x; ty = high ? clamp(rt.target.y, 2.38, 2.92) : rt.target.y; tz = rt.target.z;
     dx = tx - rt.pos.x; dy = ty - rt.pos.y; dz = tz - rt.pos.z;
@@ -866,10 +1137,20 @@ function updateFish(rt, dt, t) {
   rt.pos.z += rt.vel.z * dt;
 
   // Soft bounds
-  if (rt.pos.x < -b.x) { rt.pos.x = -b.x; pickTarget(rt, high); }
-  if (rt.pos.x > b.x) { rt.pos.x = b.x; pickTarget(rt, high); }
-  if (rt.pos.z < b.zMin - 0.08) { rt.pos.z = b.zMin - 0.08; pickTarget(rt, high); }
-  if (rt.pos.z > b.zMax + 0.08) { rt.pos.z = b.zMax + 0.08; pickTarget(rt, high); }
+  if (b.pond) {
+    const nx = rt.pos.x / b.rx, nz = rt.pos.z / b.rz;
+    const d = Math.hypot(nx, nz);
+    if (d > 1) {
+      rt.pos.x = (nx / d) * b.rx;
+      rt.pos.z = (nz / d) * b.rz;
+      pickTarget(rt, high);
+    }
+  } else {
+    if (rt.pos.x < -b.x) { rt.pos.x = -b.x; pickTarget(rt, high); }
+    if (rt.pos.x > b.x) { rt.pos.x = b.x; pickTarget(rt, high); }
+    if (rt.pos.z < b.zMin - 0.08) { rt.pos.z = b.zMin - 0.08; pickTarget(rt, high); }
+    if (rt.pos.z > b.zMax + 0.08) { rt.pos.z = b.zMax + 0.08; pickTarget(rt, high); }
+  }
   if (rt.pos.y < b.yMin) { rt.pos.y = b.yMin; rt.vel.y = Math.abs(rt.vel.y) * 0.5; }
   if (rt.pos.y > b.yMax) { rt.pos.y = b.yMax; rt.vel.y = -Math.abs(rt.vel.y) * 0.5; }
 
@@ -907,7 +1188,8 @@ export function exciteFish(seconds) {
   for (const rt of fishRt.values()) {
     rt.exciteUntil = until;
     const b = getBounds();
-    rt.target.set(rand(-b.x + 0.35, b.x - 0.35), rand(2.4, 2.9), rand(b.zMin + 0.4, b.zMax - 0.4));
+    const [ex, ez] = randomXZ(b, 0.8);
+    rt.target.set(ex, rand(Math.max(2.4, b.yMax - 0.5), b.yMax - 0.05), ez);
   }
 }
 
@@ -993,6 +1275,12 @@ export function setTankScale(sx, sz) {
   tankRoot.scale.set(sx, 1, sz);
   applyCamera();
 }
+export function setTankKind(kind) {
+  tankKind = kind === 'pond' ? 'pond' : 'tank';
+  if (tankGroup) tankGroup.visible = tankKind === 'tank';
+  if (pondGroup) pondGroup.visible = tankKind === 'pond';
+  if (highlightRing) highlightRing.visible = false;
+}
 export function setGear(gear) {
   if (!filterProps) return;
   const g = gear || {};
@@ -1028,11 +1316,12 @@ function applyCamera() {
   const w = window.innerWidth, h = window.innerHeight;
   const aspect = w / h;
   const mobile = w <= 900;
+  const pond = tankKind === 'pond';
   const sx = currentScale();
   const f = 0.9 + 0.1 * sx;
   const base = 15.6 * f;
   let rFit;
-  let targetY = mobile ? 0.72 : 0.7;
+  let targetY = mobile ? (pond ? 1.5 : 0.72) : (pond ? 1.5 : 0.7);
   if (mobile) {
     rFit = base * Math.max(1, 1.08 / aspect);
   } else {
@@ -1054,11 +1343,13 @@ function applyCamera() {
       const goalsTop = goalsEl.getBoundingClientRect().top;
       bottomMax = tankBase - (h / 2 - goalsTop - 8) / px;
     }
-    targetY = bottomMax >= topMin ? clamp(0.7, topMin, bottomMax) : topMin;
+    targetY = bottomMax >= topMin ? clamp(pond ? 1.5 : 0.7, topMin, bottomMax) : topMin;
   }
   const r = rFit * cam.zoom;
   cam.target.set(0, targetY, 0);
-  const ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  // Ponds sit low, so look down a little more to see the water and fish.
+  const el = pond ? Math.max(cam.el, 0.34) : cam.el;
+  const ce = Math.cos(el), se = Math.sin(el);
   camera.position.set(
     cam.target.x + Math.sin(cam.az) * ce * r,
     cam.target.y + se * r,
@@ -1248,6 +1539,20 @@ function updateVisuals(dt, t) {
   if (waterSurfaceMat) {
     waterSurfaceMat.color.copy(C_SURF_CLEAN).lerp(C_SURF_DIRTY, dirty);
     waterSurfaceMat.opacity = 0.22 + dirty * 0.18;
+  }
+  if (pondWaterMat) {
+    pondWaterMat.color.copy(C_POND_CLEAN).lerp(C_POND_DIRTY, dirty * 0.92);
+    pondWaterMat.opacity = 0.64 + dirty * 0.16;
+  }
+  // Pond: floating lily pads and slow ripples
+  for (const p of pondPads) {
+    p.mesh.position.y = p.baseY + Math.sin(t * 1.15 + p.phase) * 0.022;
+    p.mesh.rotation.z = Math.sin(t * 0.8 + p.phase) * 0.02;
+  }
+  for (const r of pondRipples) {
+    const k = (t * r.speed + r.phase) % 1;
+    r.mesh.scale.setScalar(0.5 + k * 1.9);
+    r.mesh.material.opacity = 0.26 * (1 - k);
   }
   if (waterSurfacePositions) {
     for (let i = 0; i < waterSurfacePositions.count; i++) {

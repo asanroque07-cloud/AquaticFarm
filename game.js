@@ -1,17 +1,18 @@
 // AquaHaven game logic and UI.
 import {
-  initScene, addFish, removeFish, clearFish, setTankScale, setGear, setWaterQuality,
+  initScene, addFish, removeFish, clearFish, setTankScale, setTankKind, setGear, setWaterQuality,
   setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera,
 } from './scene.js';
 import {
-  SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_FISH, START_CASH,
+  SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_TANKS, START_CASH,
   GROW_PER_SEC, FULL_DECAY, FEED_COOLDOWN, FEED_FULL_LIMIT, BREED_TIME, BREED_COOLDOWN,
   BREED_WATER, GROW_WATER, GROW_FULL, BREED_FULL, MIN_RESTOCK_CASH,
   clamp, fmtMoney, stageOf, sellValue, STAGE_NAME,
 } from './data.js';
+import { unlockMusic, toggleMusic, musicWanted, onMusicChange } from './audio.js';
 
 const SAVE_KEY = 'aquahaven_save_v2';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 /* ------------------------------------------------------------------ */
 /* Icons                                                               */
@@ -38,6 +39,10 @@ const ICONS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.2"/>',
   spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>',
+  music: '<path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  musicOff: '<path d="M9 18V5l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path d="M3 3l18 18"/>',
+  pond: '<ellipse cx="12" cy="14" rx="9" ry="5"/><path d="M5 9.5c2-2 4-2 6 0s4 2 6 0"/><path d="M12 9.5V6M12 6c1.2-1.4 2.8-1.4 3.8-.4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 };
 function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
@@ -55,7 +60,7 @@ function cacheEls() {
     'fishCardSpecies', 'fishCardName', 'fishCardStage', 'fishCardGrowthBar', 'fishCardFedText', 'fishCardFedBar',
     'fishCardValue', 'fishCardSell', 'mobileGoalsBtn', 'mobileGoalCount', 'goalsCard', 'goalsProgress', 'goalsBar',
     'goalsList', 'toasts', 'panelShell', 'tabs', 'panelBody', 'introModal', 'introStartBtn', 'winModal', 'winStats',
-    'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn',
+    'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'musicBtn', 'tankStrip',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -76,8 +81,11 @@ const TABS = [
 ];
 
 function uid() { return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function pickName() {
-  const used = new Set((state && state.fish ? state.fish : []).map((f) => f.name));
+function tankUid() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function pickName(t) {
+  const used = new Set();
+  for (const tk of (state && state.tanks ? state.tanks : [])) for (const f of tk.fish) used.add(f.name);
+  if (t) for (const f of t.fish) used.add(f.name);
   const free = NAMES.filter((n) => !used.has(n));
   if (free.length) return free[Math.floor(Math.random() * free.length)];
   return 'Fish ' + Math.floor(100 + Math.random() * 900);
@@ -92,23 +100,33 @@ function makeFish(speciesId, opts = {}) {
     variant: opts.variant ?? Math.random(),
   };
 }
+function emptyGear() { return { filter: false, heater: false, airpump: false, light: false }; }
+function makeTank(typeId, opts = {}) {
+  const def = TANKS.find((t) => t.id === typeId) || TANKS[0];
+  return {
+    id: opts.id || tankUid(),
+    type: def.id,
+    name: opts.name || def.name,
+    fish: opts.fish || [],
+    water: opts.water ?? 100,
+    gear: { ...emptyGear(), ...(opts.gear || {}) },
+    breeding: opts.breeding || [],
+    breedCooldowns: opts.breedCooldowns || {},
+    feedCooldown: opts.feedCooldown || 0,
+  };
+}
 function newGameState() {
   const fish = [
     makeFish('common', { name: 'Sunny', growth: 55, fullness: 70, variant: 0.56 }),
     makeFish('common', { name: 'Bubbles', growth: 55, fullness: 70, variant: 0.44 }),
   ];
+  const starter = makeTank('starter', { fish });
   return {
     version: SAVE_VERSION,
     cash: START_CASH,
-    water: 100,
     food: { basic: 0, premium: 0 },
-    gear: { filter: false, heater: false, airpump: false, light: false },
-    tanks: ['starter'],
-    currentTank: 'starter',
-    fish,
-    breeding: [],
-    feedCooldown: 0,
-    breedCooldowns: {},
+    tanks: [starter],
+    currentTankId: starter.id,
     goals: { buyFood: false, feed: false, filter: false, breed: false, sell: false, upgrade: false },
     stats: { spent: 0, earned: 0, sold: 0, bought: 0, fed: 0, bred: 0 },
     introSeen: false,
@@ -116,41 +134,90 @@ function newGameState() {
   };
 }
 
+/* Clean one saved fish. */
+function cleanFish(f) {
+  return {
+    id: String(f.id || uid()),
+    species: f.species,
+    name: String(f.name || 'Fish'),
+    growth: clamp(Number(f.growth) || 0, 0, 100),
+    fullness: clamp(Number.isFinite(Number(f.fullness)) ? Number(f.fullness) : 70, 0, 100),
+    variant: clamp(Number.isFinite(Number(f.variant)) ? Number(f.variant) : 0.5, 0, 1),
+  };
+}
+function cleanBreeding(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((b) => b && SPECIES[b.species])
+    .map((b) => ({ id: String(b.id || uid()), species: b.species, remaining: clamp(Number(b.remaining) || 0, 0, BREED_TIME), total: BREED_TIME, fry: 2 }));
+}
+/* Clean one saved tank instance and drop fish over its limit. */
+function cleanTank(raw) {
+  const def = TANKS.find((t) => t.id === raw.type) || TANKS[0];
+  const fish = (Array.isArray(raw.fish) ? raw.fish : []).filter((f) => f && SPECIES[f.species]).map(cleanFish).slice(0, def.maxFish);
+  const water = clamp(Number.isFinite(Number(raw.water)) ? Number(raw.water) : 100, 0, 100);
+  return makeTank(def.id, {
+    id: String(raw.id || tankUid()),
+    name: String(raw.name || def.name).slice(0, 40),
+    fish,
+    water,
+    gear: raw.gear || {},
+    breeding: cleanBreeding(raw.breeding),
+    breedCooldowns: { ...(raw.breedCooldowns || {}) },
+    feedCooldown: Math.max(0, Number(raw.feedCooldown) || 0),
+  });
+}
+function nextTankName(typeId, extraCount = 0) {
+  const def = TANKS.find((t) => t.id === typeId) || TANKS[0];
+  const n = state.tanks.filter((t) => t.type === def.id).length + extraCount;
+  return n === 0 ? def.name : `${def.name} ${n + 1}`;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    if (!s || s.version !== SAVE_VERSION || !Array.isArray(s.fish)) return null;
+    if (!s || (s.version !== SAVE_VERSION && s.version !== 2)) return null;
     const base = newGameState();
-    const st = { ...base, ...s };
-    st.food = { basic: 0, premium: 0, ...(s.food || {}) };
-    st.gear = { filter: false, heater: false, airpump: false, light: false, ...(s.gear || {}) };
-    st.goals = { ...base.goals, ...(s.goals || {}) };
-    st.stats = { ...base.stats, ...(s.stats || {}) };
-    st.breedCooldowns = { ...(s.breedCooldowns || {}) };
-    st.fish = s.fish.filter((f) => f && SPECIES[f.species]).slice(0, MAX_FISH).map((f) => ({
-      id: String(f.id || uid()),
-      species: f.species,
-      name: String(f.name || 'Fish'),
-      growth: clamp(Number(f.growth) || 0, 0, 100),
-      fullness: clamp(Number.isFinite(Number(f.fullness)) ? Number(f.fullness) : 70, 0, 100),
-      variant: clamp(Number.isFinite(Number(f.variant)) ? Number(f.variant) : 0.5, 0, 1),
-    }));
-    st.breeding = (Array.isArray(s.breeding) ? s.breeding : [])
-      .filter((b) => b && SPECIES[b.species])
-      .map((b) => ({ id: String(b.id || uid()), species: b.species, remaining: clamp(Number(b.remaining) || 0, 0, BREED_TIME), total: BREED_TIME, fry: 2 }));
-    st.tanks = Array.isArray(s.tanks) ? s.tanks.filter((id) => TANKS.some((t) => t.id === id)) : ['starter'];
-    if (!st.tanks.includes('starter')) st.tanks.unshift('starter');
-    st.currentTank = st.tanks.includes(s.currentTank) ? s.currentTank : 'starter';
-    st.cash = Math.max(0, Number.isFinite(Number(s.cash)) ? Number(s.cash) : START_CASH);
-    st.water = clamp(Number.isFinite(Number(s.water)) ? Number(s.water) : 100, 0, 100);
-    st.feedCooldown = Math.max(0, Number(s.feedCooldown) || 0);
-    st.food = { basic: Math.max(0, Math.floor(Number(st.food.basic) || 0)), premium: Math.max(0, Math.floor(Number(st.food.premium) || 0)) };
-    st.gear = { filter: !!st.gear.filter, heater: !!st.gear.heater, airpump: !!st.gear.airpump, light: !!st.gear.light };
-    st.introSeen = !!s.introSeen;
-    st.goalsCelebrated = !!s.goalsCelebrated;
-    st.version = SAVE_VERSION;
+    const st = {
+      ...base,
+      version: SAVE_VERSION,
+      goals: { ...base.goals, ...(s.goals || {}) },
+      stats: { ...base.stats, ...(s.stats || {}) },
+      cash: Math.max(0, Number.isFinite(Number(s.cash)) ? Number(s.cash) : START_CASH),
+      food: {
+        basic: Math.max(0, Math.floor(Number(s.food && s.food.basic) || 0)),
+        premium: Math.max(0, Math.floor(Number(s.food && s.food.premium) || 0)),
+      },
+      introSeen: !!s.introSeen,
+      goalsCelebrated: !!s.goalsCelebrated,
+    };
+
+    if (s.version === 2) {
+      // Old save: one active tank type plus a list of owned tank types.
+      const owned = (Array.isArray(s.tanks) ? s.tanks : []).filter((id) => TANKS.some((t) => t.id === id));
+      if (!owned.includes('starter')) owned.unshift('starter');
+      const activeType = owned.includes(s.currentTank) ? s.currentTank : owned[0];
+      const list = [];
+      for (const type of owned.slice(0, MAX_TANKS)) {
+        if (type === activeType) {
+          list.push(makeTank(type, { fish: Array.isArray(s.fish) ? s.fish : [], water: s.water, gear: s.gear, breeding: s.breeding, breedCooldowns: s.breedCooldowns, feedCooldown: s.feedCooldown }));
+        } else {
+          list.push(makeTank(type));
+        }
+      }
+      st.tanks = list.map(cleanTank);
+      const curType = st.tanks.find((t) => t.type === activeType) || st.tanks[0];
+      st.currentTankId = curType.id;
+    } else {
+      if (Array.isArray(s.tanks)) {
+        st.tanks = s.tanks.filter((t) => t && TANKS.some((d) => d.id === t.type)).slice(0, MAX_TANKS).map(cleanTank);
+      }
+      const ids = new Set();
+      st.tanks = st.tanks.filter((t) => { if (ids.has(t.id)) return false; ids.add(t.id); return true; });
+      if (!st.tanks.length) st.tanks = [makeTank('starter')];
+      st.currentTankId = st.tanks.some((t) => t.id === s.currentTankId) ? s.currentTankId : st.tanks[0].id;
+    }
     return st;
   } catch (err) {
     console.warn('Could not load save:', err);
@@ -164,53 +231,61 @@ function saveState() {
 /* ------------------------------------------------------------------ */
 /* Derived values & rules                                              */
 /* ------------------------------------------------------------------ */
-function tankDef(id = state.currentTank) { return TANKS.find((t) => t.id === id) || TANKS[0]; }
+function cur() { return state.tanks.find((t) => t.id === state.currentTankId) || state.tanks[0]; }
+function tankDefOf(t) { return TANKS.find((x) => x.id === t.type) || TANKS[0]; }
+function tankDef() { return tankDefOf(cur()); }
 function totalFood() { return state.food.basic + state.food.premium; }
-function occupiedSpace() { return state.fish.reduce((a, f) => a + SPECIES[f.species].space, 0); }
-function reservedSpace() { return state.breeding.reduce((a, b) => a + b.fry * SPECIES[b.species].space, 0); }
-function usedSpace() { return occupiedSpace() + reservedSpace(); }
-function pendingFry() { return state.breeding.reduce((a, b) => a + b.fry, 0); }
-function freeSpace() { return tankDef().capacity - usedSpace(); }
-function avgFed(list = state.fish) {
+function occupiedSpace(t = cur()) { return t.fish.reduce((a, f) => a + SPECIES[f.species].space, 0); }
+function reservedSpace(t = cur()) { return t.breeding.reduce((a, b) => a + b.fry * SPECIES[b.species].space, 0); }
+function usedSpace(t = cur()) { return occupiedSpace(t) + reservedSpace(t); }
+function pendingFry(t = cur()) { return t.breeding.reduce((a, b) => a + b.fry, 0); }
+function freeSpace(t = cur()) { return tankDefOf(t).capacity - usedSpace(t); }
+function avgFed(list) {
   if (!list.length) return 0;
   return list.reduce((a, f) => a + f.fullness, 0) / list.length;
 }
-function totalValue() { return state.fish.reduce((a, f) => a + sellValue(f), 0); }
+function totalValue(t = cur()) { return t.fish.reduce((a, f) => a + sellValue(f), 0); }
 
 function fishBuyBlock(sp) {
-  if (sp.temp === 'tropical' && !state.gear.heater) return 'Needs a heater — buy one in Gear';
-  if (state.fish.length + pendingFry() >= MAX_FISH) return 'Tank is at the 24-fish limit';
-  if (freeSpace() < sp.space) return 'Needs ' + sp.space + ' L — free up ' + Math.max(0, sp.space - freeSpace()) + ' L more';
+  const t = cur();
+  const def = tankDefOf(t);
+  if (sp.pondOnly && def.kind !== 'pond') return 'Needs a pond — buy one in Tanks';
+  if (sp.temp === 'tropical' && !t.gear.heater) return 'Needs a heater for this home — buy one in Gear';
+  if (t.fish.length + pendingFry(t) >= def.maxFish) return `${t.name} is at the ${def.maxFish}-fish limit`;
+  if (freeSpace(t) < sp.space) return 'Needs ' + sp.space + ' L — free up ' + Math.max(0, sp.space - freeSpace(t)) + ' L more';
   if (state.cash < sp.price) return 'You need ' + fmtMoney(sp.price - state.cash) + ' more';
   return null;
 }
 
 function breedStatus(speciesId) {
   const sp = SPECIES[speciesId];
-  const group = state.fish.filter((f) => f.species === speciesId);
+  const t = cur();
+  const def = tankDefOf(t);
+  const group = t.fish.filter((f) => f.species === speciesId);
   const adults = group.filter((f) => stageOf(f.growth) === 'adult');
-  const pending = state.breeding.filter((b) => b.species === speciesId);
+  const pending = t.breeding.filter((b) => b.species === speciesId);
   const litterSpace = sp.space * 2; // every fish reserves its full adult space
   if (pending.length) {
-    const t = Math.min(...pending.map((b) => Math.ceil(b.remaining)));
-    return { ok: false, label: 'Breeding ' + t + 's', reason: 'Fry are on the way' };
+    const rem = Math.min(...pending.map((b) => Math.ceil(b.remaining)));
+    return { ok: false, label: 'Breeding ' + rem + 's', reason: 'Fry are on the way' };
   }
   if (adults.length < 2) return { ok: false, label: 'Breed pair', reason: 'Needs 2 adults' };
-  const cd = Math.ceil(state.breedCooldowns[speciesId] || 0);
+  const cd = Math.ceil(t.breedCooldowns[speciesId] || 0);
   if (cd > 0) return { ok: false, label: 'Resting ' + cd + 's', reason: 'Pair needs a short rest' };
-  if (state.fish.length + pendingFry() + 2 > MAX_FISH) return { ok: false, label: 'Breed pair', reason: 'Tank limit is ' + MAX_FISH + ' fish' };
-  if (freeSpace() < litterSpace) return { ok: false, label: 'Breed pair', reason: 'Needs ' + litterSpace + ' L free space' };
-  if (state.water < BREED_WATER) return { ok: false, label: 'Breed pair', reason: 'Water too dirty (need ' + BREED_WATER + '%)' };
+  if (t.fish.length + pendingFry(t) + 2 > def.maxFish) return { ok: false, label: 'Breed pair', reason: 'Tank limit is ' + def.maxFish + ' fish' };
+  if (freeSpace(t) < litterSpace) return { ok: false, label: 'Breed pair', reason: 'Needs ' + litterSpace + ' L free space' };
+  if (t.water < BREED_WATER) return { ok: false, label: 'Breed pair', reason: 'Water too dirty (need ' + BREED_WATER + '%)' };
   if (avgFed(adults) < BREED_FULL) return { ok: false, label: 'Breed pair', reason: 'Adults need food first' };
   return { ok: true, label: 'Breed pair', reason: '' };
 }
 
 function feedStatus() {
+  const t = cur();
   const food = totalFood();
-  if (!state.fish.length) return { ok: false, label: 'Feed fish', sub: 'No fish' };
+  if (!t.fish.length) return { ok: false, label: 'Feed fish', sub: 'No fish' };
   if (food <= 0) return { ok: false, label: 'Feed fish', sub: 'Buy food' };
-  if (state.feedCooldown > 0) return { ok: false, label: 'Feed fish', sub: 'Ready in ' + Math.ceil(state.feedCooldown) + 's' };
-  if (avgFed() >= FEED_FULL_LIMIT) return { ok: false, label: 'Fish are full', sub: food + ' feeds left' };
+  if (t.feedCooldown > 0) return { ok: false, label: 'Feed fish', sub: 'Ready in ' + Math.ceil(t.feedCooldown) + 's' };
+  if (avgFed(t.fish) >= FEED_FULL_LIMIT) return { ok: false, label: 'Fish are full', sub: food + ' feeds left' };
   return { ok: true, label: 'Feed fish', sub: (state.food.premium > 0 ? 'Premium · ' : '') + food + ' left' };
 }
 
@@ -259,7 +334,7 @@ function renderTabs() {
   els.tabs.innerHTML = TABS.map((t) => {
     const on = t.id === activeTab;
     let badge = '';
-    if (t.id === 'myfish' && state.breeding.length) badge = `<span class="tab-badge">${'!'}</span>`;
+    if (t.id === 'myfish' && state.tanks.some((tk) => tk.breeding.length)) badge = `<span class="tab-badge">${'!'}</span>`;
     return `<button class="tab ${on ? 'active' : ''}" type="button" role="tab" aria-selected="${on}" data-tab="${t.id}">${icon(t.icon)}<span>${t.label}</span>${badge}</button>`;
   }).join('');
 }
@@ -305,6 +380,7 @@ function renderFishTab() {
         <p class="item-desc">${sp.blurb}</p>
         <div class="chips">
           <span class="chip">${sp.space} L</span>
+          ${sp.pondOnly ? '<span class="chip"><b>Pond only</b></span>' : ''}
           <span class="chip">Grows fast</span>
           <span class="chip">Adult sells <b>${fmtMoney(sp.adultValue)}</b></span>
         </div>
@@ -313,53 +389,80 @@ function renderFishTab() {
       <div class="item-side"><span class="item-price">${fmtMoney(sp.price)}</span>${btn}</div>
     </article>`;
   }).join('');
-  return heading('Fish for sale', 'Pick a fish for your tank. Each fish reserves its full adult space.', `${state.fish.length}/${MAX_FISH}`) + `<div class="item-list">${items}</div>`;
+  const td = cur();
+  return heading('Fish for sale', `Pick a fish for ${td.name}. Each fish reserves its full adult space.`, `${td.fish.length}/${tankDef().maxFish}`) + `<div class="item-list">${items}</div>`;
 }
 
 function renderTanksTab() {
-  const items = TANKS.map((t) => {
-    const owned = state.tanks.includes(t.id);
-    const inUse = state.currentTank === t.id;
-    const fits = usedSpace() <= t.capacity;
+  const mine = state.tanks.map((t) => {
+    const def = tankDefOf(t);
+    const inUse = state.currentTankId === t.id;
+    const kindIcon = def.kind === 'pond' ? 'pond' : 'tank';
+    return `<article class="item ${inUse ? 'is-active' : ''}">
+      <div class="item-icon ${def.kind === 'pond' ? 'tone-cyan' : 'tone-teal'}">${icon(kindIcon)}</div>
+      <div class="item-main">
+        <div class="item-title"><h3>${t.name}</h3>${inUse ? '<span class="tag cold">Viewing</span>' : ''}</div>
+        <p class="item-desc">${def.blurb}</p>
+        <div class="chips">
+          <span class="chip">${t.fish.length} / ${def.maxFish} fish</span>
+          <span class="chip">${usedSpace(t)} / ${def.capacity} L</span>
+          <span class="chip">Water ${Math.round(t.water)}%</span>
+        </div>
+      </div>
+      <div class="item-side">${inUse
+        ? `<button class="btn btn-item is-owned" type="button" disabled>${icon('check')}Here</button>`
+        : `<button class="btn btn-teal btn-item" type="button" data-action="use-tank" data-id="${t.id}">View</button>`}</div>
+    </article>`;
+  }).join('');
+
+  const full = state.tanks.length >= MAX_TANKS;
+  const shop = TANKS.map((t) => {
+    const ownedCount = state.tanks.filter((x) => x.type === t.id).length;
+    const freeStarter = t.price === 0;
     const missing = t.price - state.cash;
+    const kindIcon = t.kind === 'pond' ? 'pond' : 'tank';
+    const tag = t.kind === 'pond' ? '<span class="tag cold">Pond</span>' : '<span class="tag cold">Tank</span>';
     let note = '';
     let btn = '';
-    if (inUse) {
-      btn = `<button class="btn btn-item is-owned" type="button" disabled>${icon('check')}In use</button>`;
-    } else if (owned) {
-      if (fits) {
-        btn = `<button class="btn btn-teal btn-item" type="button" data-action="use-tank" data-id="${t.id}">Use</button>`;
-      } else {
-        note = `<div class="item-note">${icon('info')}<span>Too many fish for this tank. Sell or rehome first.</span></div>`;
-        btn = `<button class="btn btn-buy btn-item" type="button" disabled>Use</button>`;
-      }
+    if (ownedCount > 0) {
+      note = `<div class="item-note">${icon('info')}<span>You own ${ownedCount} of these. You can buy another copy.</span></div>`;
+    }
+    if (freeStarter && ownedCount > 0) {
+      btn = `<button class="btn btn-item is-owned" type="button" disabled>${icon('check')}Owned</button>`;
+    } else if (full && !(freeStarter && ownedCount === 0)) {
+      note = `<div class="item-note">${icon('info')}<span>You own the maximum of ${MAX_TANKS} homes.</span></div>`;
+      btn = `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`;
     } else if (missing > 0) {
       note = `<div class="item-note">${icon('info')}<span>You need ${fmtMoney(missing)} more</span></div>`;
       btn = `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`;
     } else {
       btn = `<button class="btn btn-buy btn-item" type="button" data-action="buy-tank" data-id="${t.id}">Buy</button>`;
     }
-    return `<article class="item ${inUse ? 'is-active' : ''}">
-      <div class="item-icon tone-teal">${icon('tank')}</div>
+    return `<article class="item">
+      <div class="item-icon ${t.kind === 'pond' ? 'tone-cyan' : 'tone-teal'}">${icon(kindIcon)}</div>
       <div class="item-main">
-        <div class="item-title"><h3>${t.name}</h3>${inUse ? '<span class="tag cold">Your tank</span>' : owned ? '<span class="tag cold">Owned</span>' : ''}</div>
+        <div class="item-title"><h3>${t.name}</h3>${tag}</div>
         <p class="item-desc">${t.blurb}</p>
         <div class="chips">
           <span class="chip">${t.capacity} L</span>
-          <span class="chip">Fits ${Math.min(MAX_FISH, Math.floor(t.capacity / SPECIES.common.space))} goldfish</span>
-          <span class="chip">Cleaner water</span>
+          <span class="chip">Up to ${t.maxFish} fish</span>
+          ${t.kind === 'pond' ? '<span class="chip"><b>Fits big fish</b></span>' : `<span class="chip">Fits ${Math.floor(t.capacity / SPECIES.common.space)} goldfish</span>`}
         </div>
         ${note}
       </div>
-      <div class="item-side"><span class="item-price ${owned ? 'is-owned' : ''}">${owned ? 'Owned' : fmtMoney(t.price)}</span>${btn}</div>
+      <div class="item-side"><span class="item-price">${freeStarter && ownedCount === 0 ? 'Free' : fmtMoney(t.price)}</span>${btn}</div>
     </article>`;
   }).join('');
-  return heading('Fish tanks', 'Bigger tanks hold more fish and keep water cleaner for longer.', `${tankDef().capacity} L`) + `<div class="item-list">${items}</div>`;
+
+  return heading('Tanks & ponds', 'Own many homes. Each tank and pond keeps its own fish, water, and gear. Ponds hold more fish and big fish.', `${state.tanks.length}/${MAX_TANKS}`)
+    + `<h3 class="section-title">Your homes</h3><div class="item-list">${mine}</div>`
+    + `<h3 class="section-title">Buy a new home</h3><div class="item-list">${shop}</div>`;
 }
 
 function renderGearTab() {
+  const t = cur();
   const items = GEAR.map((g) => {
-    const owned = !!state.gear[g.id];
+    const owned = !!t.gear[g.id];
     const missing = g.price - state.cash;
     const note = !owned && missing > 0 ? `<div class="item-note">${icon('info')}<span>You need ${fmtMoney(missing)} more</span></div>` : '';
     const btn = owned
@@ -378,7 +481,7 @@ function renderGearTab() {
       <div class="item-side"><span class="item-price ${owned ? 'is-owned' : ''}">${owned ? 'Owned' : fmtMoney(g.price)}</span>${btn}</div>
     </article>`;
   }).join('');
-  return heading('Equipment', 'Gear keeps fish healthy and unlocks new fish for your tank.') + `<div class="item-list">${items}</div>`;
+  return heading('Equipment', `Gear for ${t.name}. Each home needs its own gear to keep fish healthy and unlock new fish.`, t.name) + `<div class="item-list">${items}</div>`;
 }
 
 function renderFoodTab() {
@@ -407,22 +510,24 @@ function renderFoodTab() {
 }
 
 function renderMyFishTab() {
+  const t = cur();
+  const def = tankDefOf(t);
   const summary = `<div class="summary-grid">
-    <div class="summary"><span>Fish in tank</span><strong>${state.fish.length} / ${MAX_FISH}</strong></div>
-    <div class="summary"><span>Space used</span><strong>${usedSpace()} / ${tankDef().capacity} L</strong></div>
-    <div class="summary"><span>Tank value</span><strong class="gold">${fmtMoney(totalValue())}</strong></div>
+    <div class="summary"><span>Fish in home</span><strong>${t.fish.length} / ${def.maxFish}</strong></div>
+    <div class="summary"><span>Space used</span><strong>${usedSpace(t)} / ${def.capacity} L</strong></div>
+    <div class="summary"><span>Fish value</span><strong class="gold">${fmtMoney(totalValue(t))}</strong></div>
   </div>`;
 
-  const banner = state.breeding.length
+  const banner = t.breeding.length
     ? `<div class="breeding-banner">
         <div class="breeding-title">${icon('heart')}<span>Nursery — fry on the way</span></div>
-        ${state.breeding.map((b) => `<div class="breeding-chip"><span>${SPECIES[b.species].name}</span><span>· ${b.fry} fry</span><span class="timer-pill" data-live="timer-${b.id}">${Math.ceil(b.remaining)}s</span></div>`).join('')}
+        ${t.breeding.map((b) => `<div class="breeding-chip"><span>${SPECIES[b.species].name}</span><span>· ${b.fry} fry</span><span class="timer-pill" data-live="timer-${b.id}">${Math.ceil(b.remaining)}s</span></div>`).join('')}
       </div>`
     : '';
 
   let groups = '';
   for (const sid of SPECIES_ORDER) {
-    const group = state.fish.filter((f) => f.species === sid).sort((a, b) => b.growth - a.growth);
+    const group = t.fish.filter((f) => f.species === sid).sort((a, b) => b.growth - a.growth);
     if (!group.length) continue;
     const sp = SPECIES[sid];
     const status = breedStatus(sid);
@@ -456,21 +561,21 @@ function renderMyFishTab() {
 
   const empty = `<div class="empty">
     <div class="big-ico">${icon('fish')}</div>
-    <h3>Your tank is empty</h3>
-    <p>Visit the Fish tab to add a new fish to your aquarium.</p>
+    <h3>${t.name} is empty</h3>
+    <p>Visit the Fish tab to add a new fish to ${t.name}.</p>
     <button class="btn btn-buy" type="button" data-action="goto-tab" data-tab="fish">Browse fish</button>
   </div>`;
 
-  const tip = `<div class="tip-row">${icon('info')}<span>Fish grow when water quality is ${GROW_WATER}%+ and Fed is ${GROW_FULL}%+. Breed when water is ${BREED_WATER}%+, the pair is well fed, and there is room for 2 fry at adult size. Fry are born 12 seconds after breeding starts.</span></div>`;
+  const tip = `<div class="tip-row">${icon('info')}<span>Fish grow when water quality is ${GROW_WATER}%+ and Fed is ${GROW_FULL}%+. Breed when water is ${BREED_WATER}%+, the pair is well fed, and there is room for 2 fry at adult size. Fry are born 12 seconds after breeding starts. Food, water, and breeding work on all your homes at the same time.</span></div>`;
 
-  return heading('My fish', 'Feed adults, breed pairs, and sell fish when they are ready.', `${state.fish.length}/${MAX_FISH}`)
-    + summary + banner + (state.fish.length ? groups : empty) + tip;
+  return heading('My fish', `Feed adults, breed pairs, and sell fish in ${t.name}.`, `${t.fish.length}/${def.maxFish}`)
+    + summary + banner + (t.fish.length ? groups : empty) + tip;
 }
 
 /* Settings for see-through "Fish at 55%" fast bars are handled live. */
 function refreshLivePanel() {
   if (activeTab !== 'myfish') return;
-  for (const f of state.fish) {
+  for (const f of cur().fish) {
     const st = stageOf(f.growth);
     const stageEl = els.panelBody.querySelector(`[data-live="stage-${f.id}"]`);
     if (stageEl) { setText(stageEl, STAGE_NAME[st]); stageEl.className = 'stage-badge ' + st; }
@@ -481,7 +586,7 @@ function refreshLivePanel() {
     const val = els.panelBody.querySelector(`[data-live="value-${f.id}"]`);
     if (val) setText(val, fmtMoney(sellValue(f)));
   }
-  for (const b of state.breeding) {
+  for (const b of cur().breeding) {
     const t = els.panelBody.querySelector(`[data-live="timer-${b.id}"]`);
     if (t) setText(t, `${Math.max(0, Math.ceil(b.remaining))}s`);
   }
@@ -504,18 +609,19 @@ function updateHUD() {
   if (!state) return;
   const st = feedStatus();
   // Top bar
+  const t = cur();
+  const td = tankDefOf(t);
   setText(els.cashValue, fmtMoney(state.cash));
-  const wq = Math.round(state.water);
+  const wq = Math.round(t.water);
   setText(els.waterValue, wq + '%');
-  els.waterBar.style.width = clamp(state.water, 0, 100) + '%';
+  els.waterBar.style.width = clamp(t.water, 0, 100) + '%';
   els.waterBar.className = wq >= BREED_WATER ? '' : wq >= GROW_WATER ? 'warn' : 'bad';
-  const td = tankDef();
-  const used = usedSpace();
-  setText(els.tankLabel, td.name);
+  const used = usedSpace(t);
+  setText(els.tankLabel, t.name);
   setText(els.spaceValue, `${used} / ${td.capacity} L`);
   els.spaceBar.style.width = clamp((used / td.capacity) * 100, 0, 100) + '%';
   els.spaceBar.className = used >= td.capacity ? 'warn' : 'teal';
-  setText(els.fishValue, `${state.fish.length} / ${MAX_FISH}`);
+  setText(els.fishValue, `${t.fish.length} / ${td.maxFish}`);
 
   // Feed button
   setText(els.feedLabel, st.label);
@@ -551,7 +657,7 @@ function syncRowSelection() {
   }
 }
 function updateSelectedCard() {
-  const f = selectedFishId ? state.fish.find((x) => x.id === selectedFishId) : null;
+  const f = selectedFishId ? cur().fish.find((x) => x.id === selectedFishId) : null;
   if (!f) {
     selectedFishId = null;
     if (!els.fishCard.hidden) els.fishCard.hidden = true;
@@ -572,7 +678,7 @@ function updateSelectedCard() {
   sellBtn.textContent = `Sell for ${fmtMoney(sellValue(f))}`;
 }
 function selectFish(id) {
-  if (!state.fish.some((f) => f.id === id)) return;
+  if (!cur().fish.some((f) => f.id === id)) return;
   selectedFishId = id;
   setSelectedFish(id);
   updateSelectedCard();
@@ -594,6 +700,7 @@ function commit(opts = {}) {
   if (panel) renderPanel(true);
   if (goals) renderGoals();
   updateSelectedCard();
+  renderTankStrip();
   saveState();
   maybeCelebrate();
 }
@@ -619,58 +726,62 @@ function buyFish(id) {
   if (!sp) return;
   const block = fishBuyBlock(sp);
   if (block) { showToast(block, 'warn'); return; }
+  const t = cur();
   state.cash -= sp.price;
   state.stats.spent += sp.price;
   state.stats.bought++;
   const fish = makeFish(id, { growth: 8, fullness: 65 });
   fish._runtimeStage = stageOf(fish.growth);
-  state.fish.push(fish);
+  t.fish.push(fish);
   if (sceneReady) addFish(fish, { spawn: true });
   selectedFishId = fish.id;
   setSelectedFish(fish.id);
-  showToast(`${fish.name} the ${sp.name} joined your tank!`, 'good');
+  showToast(`${fish.name} the ${sp.name} joined ${t.name}!`, 'good');
   commit();
 }
 
-function buyTank(id) {
-  const t = TANKS.find((x) => x.id === id);
-  if (!t || state.tanks.includes(id)) return;
-  if (state.cash < t.price) { showToast(`You need ${fmtMoney(t.price - state.cash)} more for the ${t.name}.`, 'warn'); return; }
-  state.cash -= t.price;
-  state.stats.spent += t.price;
-  state.tanks.push(id);
+function buyTank(typeId) {
+  const def = TANKS.find((x) => x.id === typeId);
+  if (!def) return;
+  if (state.tanks.length >= MAX_TANKS) { showToast(`You can own up to ${MAX_TANKS} homes.`, 'warn'); return; }
+  if (def.price === 0 && state.tanks.some((t) => t.type === def.id)) { showToast('You already have the free starter tank.', 'info'); return; }
+  if (state.cash < def.price) { showToast(`You need ${fmtMoney(def.price - state.cash)} more for the ${def.name}.`, 'warn'); return; }
+  state.cash -= def.price;
+  state.stats.spent += def.price;
+  const name = nextTankName(def.id);
+  const tank = makeTank(def.id, { name });
+  state.tanks.push(tank);
+  state.currentTankId = tank.id;
   state.goals.upgrade = true;
-  let moved = false;
-  if (usedSpace() <= t.capacity) {
-    state.currentTank = id;
-    applyTankVisuals();
-    moved = true;
-  }
-  showToast(moved ? `${t.name} is yours! Your fish have more room.` : `${t.name} is yours. Sell some fish to fit it.`, 'good');
+  showCurrentTank();
+  const msg = def.kind === 'pond'
+    ? `${name} is yours! It is ready for fish. Ponds hold more fish and big fish.`
+    : `${name} is yours! It is ready for fish.`;
+  showToast(msg, 'good');
   commit();
 }
 
-function useTank(id) {
-  const t = TANKS.find((x) => x.id === id);
-  if (!t || !state.tanks.includes(id) || state.currentTank === id) return;
-  if (usedSpace() > t.capacity) { showToast('Too many fish for this tank. Sell or rehome first.', 'warn'); return; }
-  state.currentTank = id;
-  applyTankVisuals();
-  showToast(`Moved your fish to the ${t.name}.`, 'good');
+function switchTank(id) {
+  if (!state.tanks.some((t) => t.id === id) || state.currentTankId === id) return;
+  state.currentTankId = id;
+  const t = cur();
+  showCurrentTank();
+  showToast(`Now viewing ${t.name}.`, 'info');
   commit();
 }
 
 function buyGear(id) {
   const g = GEAR.find((x) => x.id === id);
-  if (!g || state.gear[id]) return;
+  const t = cur();
+  if (!g || t.gear[id]) return;
   if (state.cash < g.price) { showToast(`You need ${fmtMoney(g.price - state.cash)} more for the ${g.name}.`, 'warn'); return; }
   state.cash -= g.price;
   state.stats.spent += g.price;
-  state.gear[id] = true;
-  if (id === 'filter') { state.goals.filter = true; state.water = Math.min(100, state.water + 8); }
-  if (id === 'airpump') state.water = Math.min(100, state.water + 6);
+  t.gear[id] = true;
+  if (id === 'filter') { state.goals.filter = true; t.water = Math.min(100, t.water + 8); }
+  if (id === 'airpump') t.water = Math.min(100, t.water + 6);
   applyGearVisuals();
-  showToast(`${g.name} installed. ${g.toast}`, 'good');
+  showToast(`${g.name} installed in ${t.name}. ${g.toast}`, 'good');
   commit();
 }
 
@@ -694,29 +805,31 @@ function feedTank() {
     else if (status.label === 'Fish are full') showToast('Your fish are full. Wait a little before feeding again.', 'info');
     return;
   }
+  const t = cur();
   const premium = state.food.premium > 0;
   if (premium) state.food.premium -= 1; else state.food.basic -= 1;
   const raise = premium ? 70 : 55;
   const boost = premium ? 9 : 5;
-  for (const f of state.fish) {
+  for (const f of t.fish) {
     f.fullness = Math.min(100, f.fullness + raise);
     if (f.growth < 100) f.growth = Math.min(100, f.growth + boost);
   }
-  const waste = Math.min(25, 1.3 * state.fish.length);
-  state.water = Math.max(0, state.water - waste);
-  state.feedCooldown = FEED_COOLDOWN;
+  const waste = Math.min(25, 1.3 * t.fish.length);
+  t.water = Math.max(0, t.water - waste);
+  t.feedCooldown = FEED_COOLDOWN;
   state.goals.feed = true;
   state.stats.fed++;
   spawnFoodParticles();
   exciteFish(4);
   checkMaturedAfterFeed();
-  const n = state.fish.length;
-  showToast(`${n} fish fed with ${premium ? 'premium pellets' : 'flakes'}. Growth +${boost} each.`, 'good');
+  const n = t.fish.length;
+  const extra = state.tanks.length > 1 ? ' Other homes wait for their own feeding.' : '';
+  showToast(`${n} fish in ${t.name} fed with ${premium ? 'premium pellets' : 'flakes'}. Growth +${boost} each.${extra}`, 'good');
   commit();
 }
 
 function checkMaturedAfterFeed() {
-  for (const f of state.fish) {
+  for (const f of cur().fish) {
     const nowStage = stageOf(f.growth);
     const prev = f._runtimeStage || nowStage;
     if (nowStage !== prev) {
@@ -736,47 +849,51 @@ function breedSpecies(sid) {
     showToast(status.reason || 'This pair is not ready to breed yet.', 'warn');
     return;
   }
-  const adults = state.fish.filter((f) => f.species === sid && stageOf(f.growth) === 'adult');
+  const t = cur();
+  const adults = t.fish.filter((f) => f.species === sid && stageOf(f.growth) === 'adult');
   for (const f of adults) f.fullness = Math.max(15, f.fullness - 18);
-  state.breeding.push({ id: 'b' + uid(), species: sid, remaining: BREED_TIME, total: BREED_TIME, fry: 2 });
+  t.breeding.push({ id: 'b' + uid(), species: sid, remaining: BREED_TIME, total: BREED_TIME, fry: 2 });
   state.goals.breed = true;
   syncEggs();
-  showToast(`A pair of ${sp.name} is breeding. 2 fry in ${BREED_TIME} seconds.`, 'good');
+  showToast(`A pair of ${sp.name} is breeding in ${t.name}. 2 fry in ${BREED_TIME} seconds.`, 'good');
   commit();
 }
 
-function finishBreeding(id) {
-  const idx = state.breeding.findIndex((b) => b.id === id);
+function finishBreeding(tank, id) {
+  const idx = tank.breeding.findIndex((b) => b.id === id);
   if (idx < 0) return;
-  const b = state.breeding[idx];
-  state.breeding.splice(idx, 1);
+  const b = tank.breeding[idx];
+  tank.breeding.splice(idx, 1);
   const sp = SPECIES[b.species];
+  const def = tankDefOf(tank);
+  const isCur = tank.id === state.currentTankId;
   const names = [];
   for (let i = 0; i < b.fry; i++) {
-    if (state.fish.length >= MAX_FISH) break;
+    if (tank.fish.length >= def.maxFish) break;
     const baby = makeFish(b.species, { growth: 8, fullness: 80 });
     baby._runtimeStage = stageOf(baby.growth);
-    state.fish.push(baby);
-    if (sceneReady) addFish(baby, { spawn: true, nearEggs: true });
+    tank.fish.push(baby);
+    if (isCur && sceneReady) addFish(baby, { spawn: true, nearEggs: true });
     names.push(baby.name);
   }
-  state.breedCooldowns[b.species] = BREED_COOLDOWN;
+  tank.breedCooldowns[b.species] = BREED_COOLDOWN;
   state.stats.bred += names.length;
-  syncEggs();
-  if (names.length) showToast(`${names.join(' and ')} — ${names.length} new ${sp.name} fry!`, 'good');
-  else showToast('The tank is full, so the fry could not stay. Sell some fish first.', 'warn');
+  if (isCur && sceneReady) syncEggs();
+  if (names.length) showToast(`${names.join(' and ')} — ${names.length} new ${sp.name} fry in ${tank.name}!`, 'good');
+  else showToast(`${tank.name} is full, so the fry could not stay. Sell some fish first.`, 'warn');
   saveState();
   renderHUD();
 }
 
 function sellFish(id) {
-  const idx = state.fish.findIndex((f) => f.id === id);
+  const t = cur();
+  const idx = t.fish.findIndex((f) => f.id === id);
   if (idx < 0) return;
-  const f = state.fish[idx];
+  const f = t.fish[idx];
   const sp = SPECIES[f.species];
   const st = stageOf(f.growth);
   const price = sellValue(f);
-  state.fish.splice(idx, 1);
+  t.fish.splice(idx, 1);
   state.cash += price;
   state.stats.earned += price;
   state.stats.sold++;
@@ -785,7 +902,8 @@ function sellFish(id) {
   if (selectedFishId === id) { selectedFishId = null; setSelectedFish(null); updateSelectedCard(); }
   const hint = st === 'adult' ? ' Adult price!' : st === 'juvenile' ? ' Raise fish to adult for the best price.' : ' Adults sell for much more.';
   showToast(`Sold ${f.name} for ${fmtMoney(price)}.${hint}`, 'good');
-  if (state.fish.length === 0 && state.breeding.length === 0 && state.cash < MIN_RESTOCK_CASH) {
+  const allEmpty = state.tanks.every((tk) => tk.fish.length === 0 && tk.breeding.length === 0);
+  if (allEmpty && state.cash < MIN_RESTOCK_CASH) {
     state.cash = MIN_RESTOCK_CASH;
     showToast('The aquarium club sent a small restock grant. Welcome back!', 'info');
   }
@@ -818,71 +936,92 @@ function handleGoal(goalId) {
 /* Scene bridges                                                       */
 /* ------------------------------------------------------------------ */
 function applyTankVisuals() {
-  const t = tankDef();
-  if (sceneReady) setTankScale(t.scale[0], t.scale[1]);
+  const def = tankDef();
+  if (!sceneReady) return;
+  setTankScale(def.scale[0], def.scale[1]);
+  setTankKind(def.kind || 'tank');
 }
 function applyGearVisuals() {
-  if (sceneReady) setGear(state.gear);
+  if (sceneReady) setGear(cur().gear);
 }
 function syncEggs() {
-  if (sceneReady) setBreedingEggs(state.breeding.length > 0);
+  if (sceneReady) setBreedingEggs(cur().breeding.length > 0);
+}
+/* Put the current home on screen: its fish, tank or pond, gear, and water. */
+function showCurrentTank() {
+  const t = cur();
+  selectedFishId = null;
+  if (sceneReady) { setSelectedFish(null); clearFish(); }
+  for (const f of t.fish) {
+    f._runtimeStage = stageOf(f.growth);
+    if (sceneReady) addFish(f, { spawn: false });
+  }
+  applyTankVisuals();
+  applyGearVisuals();
+  if (sceneReady) { setWaterQuality(t.water); syncEggs(); resetCamera(); }
 }
 
 /* ------------------------------------------------------------------ */
 /* Simulation                                                          */
 /* ------------------------------------------------------------------ */
+// Every home runs at the same time: fish grow, water changes, and fry hatch
+// even while you look at another tank or pond.
 function simulate(dt) {
-  // Water quality
-  const cap = tankDef().capacity;
-  const load = 0.035 + 0.018 * state.fish.length;
-  let delta = -load * (state.gear.filter ? 0.32 : 1) * Math.sqrt(60 / cap);
-  if (state.gear.airpump) delta += state.water < 50 ? 0.55 : 0.16;
-  if (state.gear.filter && state.water < 55) delta += 0.10;
-  state.water = clamp(state.water + delta * dt, 0, 100);
+  let panelDirty = false;
+  for (const tank of state.tanks) {
+    const def = tankDefOf(tank);
+    const isCur = tank.id === state.currentTankId;
 
-  // Cooldowns
-  if (state.feedCooldown > 0) state.feedCooldown = Math.max(0, state.feedCooldown - dt);
-  for (const key of Object.keys(state.breedCooldowns)) {
-    state.breedCooldowns[key] -= dt;
-    if (state.breedCooldowns[key] <= 0) delete state.breedCooldowns[key];
-  }
+    // Water quality (ponds settle a little slower)
+    const cap = def.capacity;
+    const load = (0.035 + 0.018 * tank.fish.length) * (def.kind === 'pond' ? 0.7 : 1);
+    let delta = -load * (tank.gear.filter ? 0.32 : 1) * Math.sqrt(60 / cap);
+    if (tank.gear.airpump) delta += tank.water < 50 ? 0.55 : 0.16;
+    if (tank.gear.filter && tank.water < 55) delta += 0.10;
+    tank.water = clamp(tank.water + delta * dt, 0, 100);
 
-  // Fish
-  const matured = [];
-  for (const f of state.fish) {
-    f.fullness = Math.max(0, f.fullness - FULL_DECAY * dt);
-    if (state.water >= GROW_WATER && f.fullness >= GROW_FULL && f.growth < 100) {
-      const sp = SPECIES[f.species];
-      f.growth = Math.min(100, f.growth + dt * GROW_PER_SEC * sp.growthRate * (state.gear.light ? 1.25 : 1));
+    // Cooldowns
+    if (tank.feedCooldown > 0) tank.feedCooldown = Math.max(0, tank.feedCooldown - dt);
+    for (const key of Object.keys(tank.breedCooldowns)) {
+      tank.breedCooldowns[key] -= dt;
+      if (tank.breedCooldowns[key] <= 0) delete tank.breedCooldowns[key];
     }
-    const nowStage = stageOf(f.growth);
-    if (nowStage !== f._runtimeStage) {
-      f._runtimeStage = nowStage;
-      matured.push(f);
-    }
-  }
 
-  // Breeding
-  const due = [];
-  for (const b of state.breeding) {
-    b.remaining -= dt;
-    if (b.remaining <= 0) due.push(b.id);
-  }
-  for (const id of due) finishBreeding(id);
-
-  if (matured.length) {
-    for (const f of matured) {
-      if (stageOf(f.growth) === 'adult') {
-        showToast(`${f.name} is now an adult! Worth ${fmtMoney(SPECIES[f.species].adultValue)} at market.`, 'good');
+    // Fish
+    const matured = [];
+    for (const f of tank.fish) {
+      f.fullness = Math.max(0, f.fullness - FULL_DECAY * dt);
+      if (tank.water >= GROW_WATER && f.fullness >= GROW_FULL && f.growth < 100) {
+        const sp = SPECIES[f.species];
+        f.growth = Math.min(100, f.growth + dt * GROW_PER_SEC * sp.growthRate * (tank.gear.light ? 1.25 : 1));
+      }
+      const nowStage = stageOf(f.growth);
+      if (nowStage !== f._runtimeStage) {
+        f._runtimeStage = nowStage;
+        matured.push(f);
       }
     }
-  }
-  if (matured.length || due.length) {
-    if (activeTab === 'myfish' || activeTab === 'fish') renderPanel(true);
-    if (activeTab === 'fish' || activeTab === 'tanks') {
-      // Shop buttons depend on space, fish count and cash; keep them in sync after births.
-      renderPanel(true);
+
+    // Breeding
+    const due = [];
+    for (const b of tank.breeding) {
+      b.remaining -= dt;
+      if (b.remaining <= 0) due.push(b.id);
     }
+    for (const id of due) finishBreeding(tank, id);
+
+    for (const f of matured) {
+      if (stageOf(f.growth) === 'adult') {
+        const where = isCur ? '' : ` (${tank.name})`;
+        showToast(`${f.name} is now an adult${where}! Worth ${fmtMoney(SPECIES[f.species].adultValue)} at market.`, 'good');
+      }
+    }
+    if (matured.length || due.length) panelDirty = true;
+  }
+  if (panelDirty) {
+    // Shop buttons depend on space, fish count and cash; keep them in sync after births.
+    if (activeTab === 'myfish' || activeTab === 'fish' || activeTab === 'tanks') renderPanel(true);
+    renderTankStrip();
   }
 }
 
@@ -894,7 +1033,7 @@ function onFrame(dt) {
   if (hudTimer >= 0.1) {
     hudTimer = 0;
     updateHUD();
-    if (sceneReady) setWaterQuality(state.water);
+    if (sceneReady) setWaterQuality(cur().water);
   }
   liveTimer += dt;
   if (liveTimer >= 0.25) {
@@ -912,18 +1051,13 @@ function onFrame(dt) {
 /* Lifecycle & events                                                  */
 /* ------------------------------------------------------------------ */
 function beginState() {
-  selectedFishId = null;
-  setSelectedFish(null);
-  if (sceneReady) clearFish();
-  for (const f of state.fish) {
-    f._runtimeStage = stageOf(f.growth);
-    if (sceneReady) addFish(f, { spawn: false });
+  for (const tank of state.tanks) {
+    for (const f of tank.fish) f._runtimeStage = stageOf(f.growth);
+    for (const b of tank.breeding) { b.total = BREED_TIME; b.fry = 2; }
   }
-  for (const b of state.breeding) { b.total = BREED_TIME; b.fry = 2; }
-  applyTankVisuals();
-  applyGearVisuals();
-  if (sceneReady) { setWaterQuality(state.water); syncEggs(); resetCamera(); }
+  showCurrentTank();
   renderTabs();
+  renderTankStrip();
   els.panelBody.scrollTop = 0;
   renderPanel(false);
   renderGoals();
@@ -961,6 +1095,30 @@ function onFishClick(id) {
   else deselectFish();
 }
 
+/* Strip of owned tanks and ponds at the top left. */
+function renderTankStrip() {
+  if (!els.tankStrip || !state) return;
+  const chips = state.tanks.map((t) => {
+    const def = tankDefOf(t);
+    const on = t.id === state.currentTankId;
+    const kindIcon = def.kind === 'pond' ? 'pond' : 'tank';
+    return `<button class="tank-chip ${on ? 'active' : ''}" type="button" data-tank-id="${t.id}" aria-pressed="${on}" title="${t.name}">${icon(kindIcon)}<span class="tank-chip-name">${t.name}</span><b>${t.fish.length}</b></button>`;
+  }).join('');
+  const add = `<button class="tank-chip tank-chip-add" type="button" data-tank-add aria-label="Buy a new tank or pond">${icon('plus')}<span>New home</span></button>`;
+  els.tankStrip.innerHTML = chips + add;
+}
+
+/* Music button state */
+function updateMusicBtn() {
+  if (!els.musicBtn) return;
+  const on = musicWanted();
+  els.musicBtn.innerHTML = icon(on ? 'music' : 'musicOff');
+  els.musicBtn.setAttribute('aria-pressed', String(on));
+  els.musicBtn.setAttribute('aria-label', on ? 'Turn music off' : 'Turn music on');
+  els.musicBtn.title = on ? 'Music on' : 'Music off';
+  els.musicBtn.classList.toggle('is-off', !on);
+}
+
 function bindUI() {
   // Tabs
   els.tabs.addEventListener('click', (e) => {
@@ -976,7 +1134,7 @@ function bindUI() {
     switch (action) {
       case 'buy-fish': buyFish(id); break;
       case 'buy-tank': buyTank(id); break;
-      case 'use-tank': useTank(id); break;
+      case 'use-tank': switchTank(id); break;
       case 'buy-gear': buyGear(id); break;
       case 'buy-food': buyFood(id); break;
       case 'sell-fish': sellFish(id); break;
@@ -986,6 +1144,29 @@ function bindUI() {
       default: break;
     }
   });
+
+  // Tank strip: switch home, or open the Tanks tab to buy another home
+  if (els.tankStrip) {
+    els.tankStrip.addEventListener('click', (e) => {
+      const addBtn = e.target.closest('[data-tank-add]');
+      if (addBtn) { setActiveTab('tanks'); return; }
+      const chip = e.target.closest('[data-tank-id]');
+      if (chip) switchTank(chip.dataset.tankId);
+    });
+  }
+
+  // Music: start after the first tap or key press, and allow a manual toggle
+  if (els.musicBtn) {
+    els.musicBtn.addEventListener('click', () => {
+      toggleMusic();
+      updateMusicBtn();
+    });
+    onMusicChange(updateMusicBtn);
+    updateMusicBtn();
+  }
+  const unlock = () => unlockMusic();
+  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+  window.addEventListener('keydown', unlock, { once: true });
 
   // Feed button
   els.feedBtn.addEventListener('click', feedTank);

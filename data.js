@@ -1,6 +1,7 @@
 // Shared game data and rules for AquaHaven.
 
 export const MAX_FISH = 24;
+export const MAX_TANKS = 8;
 export const START_CASH = 100;
 export const GROW_PER_SEC = 0.7;
 export const FULL_DECAY = 0.42;
@@ -85,15 +86,26 @@ export const SPECIES = {
     tail: 'fan', tailScale: [0.95, 0.95], dorsal: [0.8, 0.85], anal: [0.8, 0.8],
     blurb: 'Colourful fan tails. Tropical — needs a heater.',
   },
+  arowana: {
+    id: 'arowana', name: 'Silver Arowana', price: 180, adultValue: 380, space: 140,
+    temp: 'tropical', growthRate: 0.65, baseScale: 1.45, swimSpeed: 0.6, tone: 'sky',
+    bodyScale: [0.7, 0.3, 0.22], bodyColor: 0xd4dfe6, finColor: 0xeaf6ff, belly: 0xffffff,
+    patches: [0xffb04d, 0xff8a3d],
+    tail: 'single', tailScale: [1.0, 0.85], dorsal: [0.9, 0.8], anal: [1.25, 0.85],
+    pondOnly: true,
+    blurb: 'A giant centrepiece fish. Needs a pond and a heater.',
+  },
 };
 
-export const SPECIES_ORDER = ['common', 'fantail', 'oranda', 'ranchu', 'koi', 'betta', 'angelfish', 'neon', 'guppy'];
+export const SPECIES_ORDER = ['common', 'fantail', 'oranda', 'ranchu', 'koi', 'betta', 'angelfish', 'neon', 'guppy', 'arowana'];
 
 export const TANKS = [
-  { id: 'starter', name: 'Starter 60L', capacity: 60, price: 0, scale: [1.0, 1.0], blurb: 'A cozy home for your first goldfish.' },
-  { id: 'community', name: 'Community 120L', capacity: 120, price: 65, scale: [1.09, 1.06], blurb: 'Room for a mixed community of fish.' },
-  { id: 'showcase', name: 'Showcase 220L', capacity: 220, price: 140, scale: [1.18, 1.12], blurb: 'A statement tank for serious breeders.' },
-  { id: 'grand', name: 'Grand 360L', capacity: 360, price: 260, scale: [1.28, 1.18], blurb: 'Space for a full aquarium empire.' },
+  { id: 'starter', name: 'Starter 60L', capacity: 60, price: 0, kind: 'tank', maxFish: 24, scale: [1.0, 1.0], blurb: 'A cozy home for your first goldfish.' },
+  { id: 'community', name: 'Community 120L', capacity: 120, price: 65, kind: 'tank', maxFish: 24, scale: [1.09, 1.06], blurb: 'Room for a mixed community of fish.' },
+  { id: 'showcase', name: 'Showcase 220L', capacity: 220, price: 140, kind: 'tank', maxFish: 24, scale: [1.18, 1.12], blurb: 'A statement tank for serious breeders.' },
+  { id: 'grand', name: 'Grand 360L', capacity: 360, price: 260, kind: 'tank', maxFish: 32, scale: [1.28, 1.18], blurb: 'Space for a full aquarium empire.' },
+  { id: 'pond', name: 'Garden Pond 600L', capacity: 600, price: 450, kind: 'pond', maxFish: 48, scale: [1.14, 1.1], blurb: 'A stone pond in the garden. Holds many fish and big fish.' },
+  { id: 'bigpond', name: 'Lily Pond 1000L', capacity: 1000, price: 800, kind: 'pond', maxFish: 72, scale: [1.3, 1.24], blurb: 'A huge pond with lily pads. Room for a school of giants.' },
 ];
 
 export const GEAR = [
@@ -117,7 +129,7 @@ export const GOALS = [
   { id: 'filter', label: 'Buy a water filter', tab: 'gear' },
   { id: 'breed', label: 'Breed 2 adult goldfish', tab: 'myfish' },
   { id: 'sell', label: 'Sell an adult fish', tab: 'myfish' },
-  { id: 'upgrade', label: 'Upgrade your tank', tab: 'tanks' },
+  { id: 'upgrade', label: 'Buy a new tank or pond', tab: 'tanks' },
 ];
 
 export const NAMES = [

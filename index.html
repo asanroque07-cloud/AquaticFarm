@@ -75,6 +75,9 @@
           <small id="feedSub">Buy food</small>
         </span>
       </button>
+      <button class="icon-btn" id="musicBtn" type="button" aria-label="Turn music off" aria-pressed="true" title="Music on">
+        <span data-icon="music"></span>
+      </button>
       <button class="icon-btn" id="resetBtn" type="button" aria-label="Start a new game" title="New game">
         <span data-icon="reset"></span>
       </button>
@@ -85,6 +88,8 @@
     <span data-icon="move"></span>
     <span>Drag to look around · Scroll to zoom · Click a fish</span>
   </div>
+
+  <nav class="tank-strip" id="tankStrip" aria-label="Your tanks and ponds"></nav>
 
   <section class="fish-card glass" id="fishCard" hidden aria-live="polite">
     <button class="fish-card-close" id="fishCardClose" type="button" aria-label="Close fish details">
@@ -155,7 +160,7 @@
         </div>
         <div class="intro-step">
           <span class="step-ico" data-icon="coin"></span>
-          <div><strong>Grow and sell</strong><p>Adults sell for the best price. Buy tanks, gear, and new fish.</p></div>
+          <div><strong>Grow and sell</strong><p>Adults sell for the best price. Buy more tanks, ponds, gear, and new fish.</p></div>
         </div>
       </div>
       <button class="btn btn-primary btn-lg btn-block" id="introStartBtn" type="button">Start with $100 and 2 goldfish</button>
