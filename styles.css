@@ -751,3 +751,131 @@ h1, h2, h3, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Loading screen ---------- */
+.game-loader {
+  position: fixed; inset: 0; z-index: 200;
+  display: grid; place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 55% at 50% 40%, rgba(30, 110, 135, 0.5) 0%, rgba(8, 30, 43, 0) 70%),
+    radial-gradient(45% 45% at 84% 10%, rgba(255, 160, 90, 0.14) 0%, rgba(8, 30, 43, 0) 70%),
+    linear-gradient(165deg, #0a2231 0%, #061520 52%, #030c14 100%);
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+.game-loader.is-done { opacity: 0; pointer-events: none; }
+.loader-inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; }
+.loader-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border-radius: 99px;
+  border: 1px solid rgba(160, 225, 245, 0.2);
+  background: rgba(8, 28, 40, 0.55);
+  font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+  color: #b9d6e1;
+}
+.loader-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px rgba(55, 214, 196, 0.2); animation: loaderPulse 1.8s ease-in-out infinite; }
+.loader-title {
+  margin-top: -8px;
+  font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(46px, 11vw, 78px); line-height: 0.95; letter-spacing: -1.4px;
+  color: #f7fdff;
+  text-shadow: 0 10px 40px rgba(98, 217, 255, 0.22);
+}
+.loader-title span {
+  background: linear-gradient(120deg, #ffd38c 0%, #ff9a4d 52%, #ff7a59 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.loader-sub {
+  margin-top: -12px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 2.8px; text-transform: uppercase;
+  color: #91b4c0;
+}
+.loader-tank {
+  position: relative;
+  width: min(310px, 74vw);
+  aspect-ratio: 4 / 3;
+  max-height: 34vh;
+  border-radius: 30px;
+  overflow: hidden;
+  border: 1.5px solid rgba(160, 225, 245, 0.3);
+  background:
+    radial-gradient(80% 70% at 30% 12%, rgba(130, 228, 255, 0.34) 0%, rgba(130, 228, 255, 0) 60%),
+    linear-gradient(180deg, #1f6f8f 0%, #14566f 46%, #0b3449 100%);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(2, 14, 22, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+}
+.loader-tank::before {
+  content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 46%, transparent 60%);
+  transform: translateX(-120%);
+  animation: tankSheen 4.2s ease-in-out infinite;
+}
+.tank-sand {
+  position: absolute; left: -10%; right: -10%; bottom: -16%; height: 36%; z-index: 1;
+  border-radius: 50% 50% 0 0 / 62% 62% 0 0;
+  background: linear-gradient(180deg, #dca766 0%, #9a6a3a 62%, #6b4524 100%);
+  box-shadow: inset 0 6px 12px rgba(255, 223, 170, 0.32);
+}
+.tank-plant { position: absolute; right: 7%; bottom: 12%; width: 24%; height: auto; z-index: 2; transform-origin: 50% 100%; animation: plantSway 3.8s ease-in-out infinite alternate; }
+.loader-fish {
+  position: absolute; left: 25%; top: 24%; width: 50%; height: auto; z-index: 3;
+  overflow: visible;
+  filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.28));
+  animation: loaderSwim 5.4s ease-in-out infinite;
+}
+.fish-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: fishWag 0.62s ease-in-out infinite alternate; }
+.fish-fin { transform-box: fill-box; transform-origin: 0% 50%; animation: fishFin 0.8s ease-in-out infinite alternate; }
+.fish-dorsal { transform-box: fill-box; transform-origin: 50% 100%; animation: fishFin 0.9s ease-in-out infinite alternate; }
+.fish-bellyfin { transform-box: fill-box; transform-origin: 50% 0%; animation: fishFin 0.75s ease-in-out infinite alternate; }
+.lb {
+  position: absolute; z-index: 4; bottom: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95), rgba(180, 240, 255, 0.25) 60%, rgba(180, 240, 255, 0.08));
+  border: 1px solid rgba(220, 250, 255, 0.5);
+  opacity: 0;
+  animation: loaderRise 3.8s linear infinite;
+}
+.lb.b1 { left: 13%; width: 6px; height: 6px; animation-duration: 3.4s; }
+.lb.b2 { left: 27%; width: 9px; height: 9px; animation-duration: 4.2s; animation-delay: 0.9s; }
+.lb.b3 { left: 56%; width: 5px; height: 5px; animation-duration: 3.1s; animation-delay: 1.7s; }
+.lb.b4 { left: 72%; width: 8px; height: 8px; animation-duration: 4.5s; animation-delay: 0.4s; }
+.lb.b5 { left: 86%; width: 6px; height: 6px; animation-duration: 3.7s; animation-delay: 2.3s; }
+.loader-bar { width: min(220px, 60vw); height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin-top: 2px; }
+.loader-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #37d6c4, #62d9ff); animation: loaderFill 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.game-loader.is-done .loader-bar i { animation: none; width: 100%; transition: width 0.3s ease; }
+.loader-hint { font-size: 12.5px; font-weight: 600; letter-spacing: 0.3px; color: #96b7c3; animation: loaderPulse 1.6s ease-in-out infinite; }
+
+@keyframes loaderSwim {
+  0% { transform: translate(-24%, 0) scaleX(1); }
+  42% { transform: translate(24%, -7%) scaleX(1); }
+  50% { transform: translate(24%, -7%) scaleX(-1); }
+  92% { transform: translate(-24%, 0) scaleX(-1); }
+  100% { transform: translate(-24%, 0) scaleX(1); }
+}
+@keyframes fishWag { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes fishFin { from { transform: rotate(-7deg); } to { transform: rotate(8deg); } }
+@keyframes loaderRise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  12% { opacity: 0.9; }
+  80% { opacity: 0.8; }
+  100% { transform: translateY(-150px) scale(1.1); opacity: 0; }
+}
+@keyframes plantSway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+@keyframes tankSheen { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(130%); } }
+@keyframes loaderFill { 0% { width: 0; } 55% { width: 62%; } 100% { width: 86%; } }
+@keyframes loaderPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+@media (max-height: 640px) {
+  .loader-inner { gap: 14px; }
+  .loader-tank { max-height: 30vh; }
+  .loader-title { font-size: clamp(36px, 9vw, 56px); }
+  .loader-sub { margin-top: -8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-fish { animation: none; transform: none; }
+  .fish-tail, .fish-fin, .fish-dorsal, .fish-bellyfin, .lb, .loader-tank::before, .loader-tank .tank-plant, .loader-pill i, .loader-hint { animation: none; }
+  .loader-bar i { animation: none; width: 100%; }
+  .game-loader { transition: none; }
+}
