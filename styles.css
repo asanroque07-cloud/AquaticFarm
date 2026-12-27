@@ -684,6 +684,85 @@ h1, h2, h3, p { margin: 0; }
 .shop-divider::after { background: linear-gradient(90deg, rgba(160, 225, 245, 0.3), transparent); }
 .section-sub { margin: -2px 4px 10px; font-size: 11.3px; line-height: 1.45; color: var(--muted); font-weight: 500; }
 
+/* ---------- Visual polish ---------- */
+.panel-shell {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(70, 170, 200, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(16, 46, 62, 0.94), rgba(8, 24, 36, 0.96) 46%, rgba(5, 17, 26, 0.97));
+  isolation: isolate;
+}
+.panel-shell::before {
+  content: ''; position: absolute; left: 14%; right: 14%; top: 0; height: 1px; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(150, 238, 255, 0.55), transparent);
+}
+.stats {
+  background: linear-gradient(180deg, rgba(12, 34, 47, 0.78), rgba(5, 18, 28, 0.74));
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(255, 255, 255, 0.02);
+}
+.stat {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.brand-mark {
+  background: linear-gradient(140deg, #ffd083, #ff8a5c 55%, #ff6f55);
+  box-shadow: 0 10px 24px rgba(255, 138, 77, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.brand-text h1 { text-shadow: 0 2px 18px rgba(98, 217, 255, 0.18); }
+.icon-btn {
+  background: linear-gradient(180deg, rgba(14, 38, 52, 0.8), rgba(6, 20, 30, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.26);
+}
+.icon-btn:hover { background: linear-gradient(180deg, rgba(26, 60, 78, 0.86), rgba(10, 30, 42, 0.82)); border-color: rgba(140, 228, 245, 0.32); }
+.feed-btn:not(:disabled) {
+  background: linear-gradient(135deg, #ffcb74, #ff9a55 46%, #ff7752);
+  box-shadow: 0 12px 28px rgba(255, 128, 78, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(150, 50, 10, 0.18);
+}
+.tab.active {
+  background: linear-gradient(160deg, #b4f7ee, #4fded0 55%, #32c7b6);
+  box-shadow: 0 8px 18px rgba(63, 212, 194, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(6, 60, 55, 0.12);
+}
+.tank-chip.active {
+  background: linear-gradient(135deg, #b0f6ec, #4fded0 55%, #34c8b7);
+  box-shadow: 0 7px 18px rgba(63, 212, 194, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.item, .fish-row, .summary, .intro-step, .switch-row, .seg-btn {
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+.item:hover, .fish-row:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22); }
+.item { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.item-icon, .fish-avatar, .group-icon, .item-icon.tone-orange, .item-icon.tone-gold, .item-icon.tone-cyan, .item-icon.tone-teal, .item-icon.tone-amber, .item-icon.tone-sky, .item-icon.tone-violet, .item-icon.tone-pink {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -6px 12px rgba(0, 0, 0, 0.14);
+}
+.btn-primary {
+  background: linear-gradient(135deg, #ffcb74, #ff9a55 48%, #ff7b53);
+  box-shadow: 0 10px 24px rgba(255, 131, 80, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(150, 50, 10, 0.16);
+}
+.btn-buy:not(:disabled) {
+  background: linear-gradient(135deg, #ffcf7c, #ff9f5c 48%, #ff8456);
+  box-shadow: 0 7px 16px rgba(255, 135, 80, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.btn-teal, .btn-sell {
+  background: linear-gradient(135deg, #9bf4e5, #45dcc9 60%, #2fc6b4);
+  box-shadow: 0 7px 16px rgba(63, 212, 194, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.btn { letter-spacing: 0.05px; }
+.goals-card, .fish-card, .home-pop {
+  background:
+    linear-gradient(180deg, rgba(18, 48, 64, 0.9), rgba(6, 20, 30, 0.94));
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.goals-progress { background: linear-gradient(180deg, rgba(255, 209, 102, 0.18), rgba(255, 209, 102, 0.08)); }
+.modal { box-shadow: 0 44px 110px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.03); }
+.seg-btn.active { background: linear-gradient(160deg, #b4f7ee, #4fded0 55%, #32c7b6); box-shadow: 0 7px 18px rgba(63, 212, 194, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+.panel-body { scroll-behavior: smooth; scrollbar-color: rgba(130, 225, 240, 0.28) transparent; }
+.panel-body::-webkit-scrollbar-thumb { background: rgba(130, 225, 240, 0.26); }
+.panel-body::-webkit-scrollbar-thumb:hover { background: rgba(130, 225, 240, 0.42); }
+.scene-vignette {
+  background:
+    radial-gradient(ellipse at 40% 46%, transparent 48%, rgba(2, 8, 13, 0.62) 100%),
+    radial-gradient(60% 45% at 50% 110%, rgba(62, 190, 225, 0.08), transparent 70%);
+}
+
 /* ---------- Animations ---------- */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }

@@ -32,13 +32,16 @@ let selectedId = null;
 let qualityTarget = 100, qualityShown = 100;
 let keyLight = null;
 let realism = 'high';
+let waterNormalTex = null, causticsMat = null;
+let dustPoints = null, dustData = [];
+let perfAcc = 0, perfFrames = 0, qualityScale = 1;
 const REALISM = {
   low: { pixelRatio: 1, shadows: false, shadowSize: 512 },
   medium: { pixelRatio: 1.5, shadows: true, shadowSize: 1024 },
   high: { pixelRatio: 2, shadows: true, shadowSize: 2048 },
 };
 
-const cam = { az: 0.38, el: 0.17, zoom: 1, target: new THREE.Vector3(0, 0.8, 0) };
+const cam = { az: 0.38, el: 0.17, zoom: 1, azT: 0.38, elT: 0.17, zoomT: 1, target: new THREE.Vector3(0, 0.8, 0) };
 const DEFAULT_CAM = { az: 0.38, el: 0.17, zoom: 1 };
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -104,7 +107,7 @@ export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   onHomeClickCb = onHomeClick || null;
 
   renderer = new THREE.WebGLRenderer({ canvas, antialias: realism !== 'low', alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, REALISM[realism].pixelRatio));
+  renderer.setPixelRatio(effectivePixelRatio());
   renderer.shadowMap.enabled = REALISM[realism].shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -115,6 +118,7 @@ export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 120);
 
+  buildEnvironment();
   buildFinGeometries();
   buildLights();
   buildRoomAndTank();
@@ -137,23 +141,231 @@ let started = false;
 
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+  const rawDt = Math.max(0.001, (now - lastTs) / 1000);
+  const dt = Math.min(0.05, rawDt);
   lastTs = now;
   elapsed += dt;
   if (onFrameCb) onFrameCb(dt, elapsed);
   if (renderer && scene && camera) {
     updateVisuals(dt, elapsed);
     renderer.render(scene, camera);
+    trackPerf(rawDt);
   }
+}
+
+// Keep motion smooth: if frames run slow, lower the picture sharpness a little.
+function trackPerf(rawDt) {
+  if (document.hidden || rawDt > 0.25) return;
+  perfAcc += rawDt;
+  perfFrames++;
+  if (perfFrames < 45) return;
+  const avg = perfAcc / perfFrames;
+  perfAcc = 0;
+  perfFrames = 0;
+  let next = qualityScale;
+  if (avg > 0.03 && qualityScale > 0.55) next = Math.max(0.55, qualityScale - 0.1);
+  else if (avg < 0.0185 && qualityScale < 1) next = Math.min(1, qualityScale + 0.05);
+  if (Math.abs(next - qualityScale) > 0.01) {
+    qualityScale = next;
+    renderer.setPixelRatio(effectivePixelRatio());
+  }
+}
+
+// Soft picture of the room, used for reflections on glass, water, brass and fish.
+function buildEnvironment() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 256);
+  sky.addColorStop(0, '#0c3147');
+  sky.addColorStop(0.42, '#19536d');
+  sky.addColorStop(0.62, '#0c2838');
+  sky.addColorStop(1, '#040f18');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 512, 256);
+  const lightPanel = (x, y, r, col, a) => {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, `rgba(${col},${a})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  lightPanel(92, 62, 96, '220,246,255', 0.95);
+  lightPanel(292, 46, 120, '180,232,255', 0.8);
+  lightPanel(430, 110, 82, '150,220,250', 0.55);
+  lightPanel(200, 196, 120, '255,196,130', 0.35);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(tex).texture;
+  tex.dispose();
+  pmrem.dispose();
+}
+
+// Seamless normal map made from crossing waves, so water catches the light.
+function makeWaterNormalMap() {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const waves = [];
+  for (let i = 0; i < 7; i++) {
+    waves.push({
+      fx: 1 + Math.floor(Math.random() * 3), fy: 1 + Math.floor(Math.random() * 3),
+      ph: rand(0, TAU), amp: rand(0.45, 1) / (1 + i * 0.35),
+    });
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      let dx = 0, dy = 0;
+      for (const w of waves) {
+        const a = TAU * (w.fx * u + w.fy * v) + w.ph;
+        const cs = Math.cos(a) * w.amp;
+        dx += cs * w.fx;
+        dy += cs * w.fy;
+      }
+      let nx = -dx * 0.07, ny = -dy * 0.07, nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      nx /= l; ny /= l; nz /= l;
+      const k = (y * size + x) * 4;
+      img.data[k] = (nx * 0.5 + 0.5) * 255;
+      img.data[k + 1] = (ny * 0.5 + 0.5) * 255;
+      img.data[k + 2] = (nz * 0.5 + 0.5) * 255;
+      img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.4, 1.7);
+  return t;
+}
+
+// Bright bending light shapes that play over the sand.
+function makeCausticsTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  const offsets = [[0, 0], [-size, 0], [size, 0], [0, -size], [0, size]];
+  for (let pass = 0; pass < 2; pass++) {
+    try { ctx.filter = pass === 0 ? 'blur(5px)' : 'blur(1.1px)'; } catch (err) { /* ignore */ }
+    for (let i = 0; i < 42; i++) {
+      const x0 = Math.random() * size, y0 = Math.random() * size;
+      const x1 = x0 + rand(-80, 80), y1 = y0 + rand(-80, 80);
+      const cx = (x0 + x1) / 2 + rand(-34, 34), cy = (y0 + y1) / 2 + rand(-34, 34);
+      ctx.strokeStyle = pass === 0 ? 'rgba(160,236,255,0.2)' : 'rgba(190,244,255,0.46)';
+      ctx.lineWidth = pass === 0 ? rand(4, 10) : rand(1, 2.4);
+      for (const [ox, oy] of offsets) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + ox, y0 + oy);
+        ctx.quadraticCurveTo(cx + ox, cy + oy, x1 + ox, y1 + oy);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.filter = 'none';
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1.7, 1.7);
+  return t;
+}
+
+function buildSandFX() {
+  // Caustics layer just above the sand
+  causticsMat = new THREE.MeshBasicMaterial({
+    map: makeCausticsTexture(), color: 0xbdf3ff, transparent: true, opacity: 0.2,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const caustics = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.36, D - 0.36), causticsMat);
+  caustics.rotation.x = -Math.PI / 2;
+  caustics.position.set(0, SAND + 0.016, 0);
+  caustics.renderOrder = 1;
+  tankGroup.add(caustics);
+
+  // Glass glints on the front pane
+  const streakTex = canvasTex(64, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.5)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.5)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    ctx.globalCompositeOperation = 'destination-in';
+    const v = ctx.createLinearGradient(0, 0, 0, s);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(0.3, 'rgba(0,0,0,1)');
+    v.addColorStop(0.7, 'rgba(0,0,0,1)');
+    v.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, s, s);
+  });
+  const streaks = [
+    [-2.55, 1.1, 3.3, 0.46, 0.15],
+    [1.55, 0.9, 3.0, 0.44, 0.09],
+    [-0.2, 0.55, 2.4, 0.42, 0.065],
+  ];
+  for (const [x, w, h, rot, op] of streaks) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: streakTex, color: 0xdff7ff, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    m.position.set(x, H / 2, D / 2 + 0.035);
+    m.rotation.z = rot;
+    m.renderOrder = 9;
+    tankGroup.add(m);
+  }
+
+  // Floating dust in the water gives the tank depth
+  const count = 90;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const d = {
+      x: rand(-3.7, 3.7), y: rand(SAND + 0.15, WATER - 0.2), z: rand(-1.85, 1.85),
+      sp: rand(0.015, 0.05), ph: rand(0, TAU), amp: rand(0.08, 0.28),
+    };
+    dustData.push(d);
+    positions[i * 3] = d.x;
+    positions[i * 3 + 1] = d.y;
+    positions[i * 3 + 2] = d.z;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const dotTex = canvasTex(32, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(235,250,255,0.95)');
+    g.addColorStop(0.4, 'rgba(200,240,255,0.4)');
+    g.addColorStop(1, 'rgba(200,240,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+  const mat = new THREE.PointsMaterial({
+    size: 0.055, map: dotTex, color: 0xd8f5ff, transparent: true, opacity: 0.42,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
+  });
+  dustPoints = new THREE.Points(geo, mat);
+  dustPoints.frustumCulled = false;
+  dustPoints.renderOrder = 6;
+  tankGroup.add(dustPoints);
 }
 
 /* ------------------------------------------------------------------ */
 /* Lights, room, tank                                                  */
 /* ------------------------------------------------------------------ */
 function buildLights() {
-  scene.add(new THREE.HemisphereLight(0xcdefff, 0x2d1e16, 2.15));
+  scene.add(new THREE.HemisphereLight(0xcdefff, 0x2d1e16, 1.6));
 
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.55);
+  const key = new THREE.DirectionalLight(0xfff1dc, 2.3);
   keyLight = key;
   key.position.set(7, 13, 11);
   key.castShadow = true;
@@ -169,11 +381,11 @@ function buildLights() {
   key.target.position.set(0, -0.4, 0);
   scene.add(key, key.target);
 
-  const fill = new THREE.DirectionalLight(0x86dcff, 1.0);
+  const fill = new THREE.DirectionalLight(0x86dcff, 0.8);
   fill.position.set(-9, 5, 7);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0xffb879, 0.9);
+  const rim = new THREE.DirectionalLight(0xffb879, 0.8);
   rim.position.set(4, 5, -9);
   scene.add(rim);
 }
@@ -385,7 +597,8 @@ function buildRoomAndTank() {
     }
   }
 
-  // Water volume
+  // Water volume (normal map for the surface and pond water)
+  waterNormalTex = makeWaterNormalMap();
   const waterH = WATER - SAND;
   waterBodyMat = new THREE.MeshBasicMaterial({
     color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.15, depthWrite: false, side: THREE.FrontSide,
@@ -430,7 +643,7 @@ function buildRoomAndTank() {
   }
 
   // Water surface
-  waterSurfaceGeo = new THREE.PlaneGeometry(W - 0.26, D - 0.26, 18, 10);
+  waterSurfaceGeo = new THREE.PlaneGeometry(W - 0.26, D - 0.26, 24, 14);
   waterSurfaceGeo.rotateX(-Math.PI / 2);
   waterSurfacePositions = waterSurfaceGeo.attributes.position;
   waterSurfaceBase = [];
@@ -438,13 +651,17 @@ function buildRoomAndTank() {
     waterSurfaceBase.push({ x: waterSurfacePositions.getX(i), z: waterSurfacePositions.getZ(i) });
   }
   waterSurfaceMat = new THREE.MeshPhysicalMaterial({
-    color: C_SURF_CLEAN.clone(), transparent: true, opacity: 0.22, roughness: 0.07, metalness: 0.05,
-    clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, depthWrite: false,
+    color: C_SURF_CLEAN.clone(), transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.0,
+    clearcoat: 1, clearcoatRoughness: 0.06, normalMap: waterNormalTex,
+    normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.5,
+    side: THREE.DoubleSide, depthWrite: false,
   });
   const surface = new THREE.Mesh(waterSurfaceGeo, waterSurfaceMat);
   surface.position.y = WATER;
   surface.renderOrder = 4;
   tankGroup.add(surface);
+
+  buildSandFX();
 
   // Interior light
   interiorLight = new THREE.PointLight(0xbfefff, 22, 13, 2);
@@ -796,8 +1013,10 @@ function buildPond() {
   // Water surface
   const waterGeo = new THREE.CircleGeometry(R, 60);
   pondWaterMat = new THREE.MeshPhysicalMaterial({
-    color: C_POND_CLEAN.clone(), transparent: true, opacity: 0.64, roughness: 0.08, metalness: 0.05,
-    clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide, depthWrite: false,
+    color: C_POND_CLEAN.clone(), transparent: true, opacity: 0.64, roughness: 0.05, metalness: 0.0,
+    clearcoat: 1, clearcoatRoughness: 0.05, normalMap: waterNormalTex,
+    normalScale: new THREE.Vector2(0.6, 0.6), envMapIntensity: 1.4,
+    side: THREE.DoubleSide, depthWrite: false,
   });
   const water = new THREE.Mesh(waterGeo, pondWaterMat);
   water.rotation.x = -Math.PI / 2;
@@ -1273,7 +1492,7 @@ export function addFish(fish, opts = {}) {
     ...parts, fish, id: fish.id, pos,
     target: new THREE.Vector3(pos.x, pos.y, pos.z),
     vel: new THREE.Vector3(rand(-0.25, 0.25), rand(-0.05, 0.05), rand(-0.15, 0.15)),
-    yaw: rand(-1.2, 1.2), pitch: 0, phase: rand(0, TAU),
+    yaw: rand(-1.2, 1.2), pitch: 0, bank: 0, phase: rand(0, TAU),
     exciteUntil: 0, spawnAge: opts.spawn ? 0 : 1,
   };
   pickTarget(rt, false);
@@ -1356,6 +1575,8 @@ function updateFish(rt, dt, t) {
     let diff = targetYaw - rt.yaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     rt.yaw += diff * (1 - Math.exp(-dt * 4));
+    const bankTarget = clamp(-diff * 1.1, -0.42, 0.42);
+    rt.bank += (bankTarget - rt.bank) * (1 - Math.exp(-dt * 5));
   }
   const targetPitch = clamp(Math.atan2(vy, horiz + 0.05), -0.55, 0.55) * 0.75;
   rt.pitch += (targetPitch - rt.pitch) * (1 - Math.exp(-dt * 4));
@@ -1364,6 +1585,7 @@ function updateFish(rt, dt, t) {
   const rate = (4.2 + speed * 2.2 + (isFry ? 1.3 : 0)) * (0.9 + 0.1 * wigSpeed);
   const wave = Math.sin(t * rate + rt.phase);
   rt.bodyGroup.rotation.y = wave * 0.075 * wigSpeed;
+  rt.bodyGroup.rotation.z = rt.bank;
   rt.tailRoot.rotation.y = Math.sin(t * rate + rt.phase - 0.9) * 0.5 * wigSpeed;
   if (rt.dorsal) rt.dorsal.rotation.z = Math.sin(t * rate + rt.phase + 0.6) * 0.06;
   if (rt.anal) rt.anal.rotation.z = Math.sin(t * rate + rt.phase + 1.3) * 0.07;
@@ -1495,9 +1717,9 @@ export function setSelectedFish(id) {
   if (highlightRing && !id) highlightRing.visible = false;
 }
 export function resetCamera() {
-  cam.az = DEFAULT_CAM.az;
-  cam.el = DEFAULT_CAM.el;
-  cam.zoom = DEFAULT_CAM.zoom;
+  cam.az = cam.azT = DEFAULT_CAM.az;
+  cam.el = cam.elT = DEFAULT_CAM.el;
+  cam.zoom = cam.zoomT = DEFAULT_CAM.zoom;
   applyCamera();
 }
 
@@ -1583,10 +1805,13 @@ function updateViewOffset() {
 function currentPixelRatio() {
   return Math.min(window.devicePixelRatio || 1, REALISM[realism].pixelRatio);
 }
+function effectivePixelRatio() {
+  return Math.max(0.85, currentPixelRatio() * qualityScale);
+}
 function onResize() {
   if (!renderer) return;
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(currentPixelRatio());
+  renderer.setPixelRatio(effectivePixelRatio());
   renderer.setSize(w, h, false);
   updateViewOffset();
   applyCamera();
@@ -1596,7 +1821,8 @@ function onResize() {
 function applyRealism() {
   if (!renderer) return;
   const q = REALISM[realism];
-  renderer.setPixelRatio(currentPixelRatio());
+  qualityScale = 1;
+  renderer.setPixelRatio(effectivePixelRatio());
   renderer.shadowMap.enabled = q.shadows;
   if (keyLight) {
     if (keyLight.shadow.mapSize.x !== q.shadowSize) {
@@ -1702,15 +1928,13 @@ function bindControls() {
         setHoverFish(false);
       }
       if (drag.active) {
-        cam.az -= dx * 0.0055;
-        cam.el = clamp(cam.el + dy * 0.0042, -0.05, 0.62);
-        applyCamera();
+        cam.azT -= dx * 0.0055;
+        cam.elT = clamp(cam.elT + dy * 0.0042, -0.05, 0.62);
       }
     } else if (pointers.size === 2) {
       const d = twoDist();
-      if (pinchDist > 0 && d > 0) cam.zoom = clamp(cam.zoom * (pinchDist / d), ZOOM_MIN, ZOOM_MAX);
+      if (pinchDist > 0 && d > 0) cam.zoomT = clamp(cam.zoomT * (pinchDist / d), ZOOM_MIN, ZOOM_MAX);
       pinchDist = d;
-      applyCamera();
     }
   });
 
@@ -1751,8 +1975,7 @@ function bindControls() {
     if (e.deltaMode === 1) dy *= 33;        // scroll by lines
     else if (e.deltaMode === 2) dy *= 400;  // scroll by pages
     dy = clamp(dy, -240, 240);
-    cam.zoom = clamp(cam.zoom * Math.exp(dy * 0.0011), ZOOM_MIN, ZOOM_MAX);
-    applyCamera();
+    cam.zoomT = clamp(cam.zoomT * Math.exp(dy * 0.0011), ZOOM_MIN, ZOOM_MAX);
   }, { passive: false });
   window.addEventListener('keydown', (e) => {
     if (e.key === '0' && !e.target.closest('input,textarea')) resetCamera();
@@ -1765,6 +1988,17 @@ let lastHoverAt = 0;
 /* ------------------------------------------------------------------ */
 function updateVisuals(dt, t) {
   if (!tankRoot) return;
+
+  // Smooth camera: ease toward the wanted angle and zoom
+  const kc = 1 - Math.exp(-dt * 14);
+  let camMoved = false;
+  for (const key of ['az', 'el', 'zoom']) {
+    const tk = key + 'T';
+    const diff = cam[tk] - cam[key];
+    if (Math.abs(diff) > 0.0002) { cam[key] += diff * kc; camMoved = true; }
+    else if (diff !== 0) { cam[key] = cam[tk]; camMoved = true; }
+  }
+  if (camMoved) applyCamera();
 
   // Water tint and surface waves
   qualityShown += (qualityTarget - qualityShown) * (1 - Math.exp(-dt * 1.6));
@@ -1794,9 +2028,30 @@ function updateVisuals(dt, t) {
   if (waterSurfacePositions) {
     for (let i = 0; i < waterSurfacePositions.count; i++) {
       const b = waterSurfaceBase[i];
-      waterSurfacePositions.setZ(i, Math.sin(b.x * 1.35 + t * 1.25) * 0.03 + Math.cos(b.z * 2.0 + t * 1.05) * 0.022);
+      waterSurfacePositions.setZ(i, Math.sin(b.x * 1.35 + t * 1.25) * 0.03 + Math.cos(b.z * 2.0 + t * 1.05) * 0.022 + Math.sin((b.x + b.z) * 2.7 + t * 2.1) * 0.008);
     }
     waterSurfacePositions.needsUpdate = true;
+  }
+  if (waterNormalTex) {
+    waterNormalTex.offset.x = (t * 0.035) % 1;
+    waterNormalTex.offset.y = (t * 0.022) % 1;
+  }
+  // Caustics drift over the sand
+  if (causticsMat && causticsMat.map) {
+    causticsMat.map.offset.x = (t * 0.03) % 1;
+    causticsMat.map.offset.y = (t * 0.018) % 1;
+    causticsMat.opacity = (0.2 - dirty * 0.12) * (0.78 + 0.22 * Math.sin(t * 0.7)) * (ledOn ? 1 : 0.6);
+  }
+  // Floating dust
+  if (dustPoints) {
+    const pos = dustPoints.geometry.attributes.position;
+    const lo = SAND + 0.15, span = WATER - 0.25 - lo;
+    for (let i = 0; i < dustData.length; i++) {
+      const d = dustData[i];
+      const y = lo + (((d.y - lo + t * d.sp) % span) + span) % span;
+      pos.setXYZ(i, d.x + Math.sin(t * 0.35 + d.ph) * d.amp, y, d.z + Math.cos(t * 0.28 + d.ph * 1.3) * d.amp * 0.8);
+    }
+    pos.needsUpdate = true;
   }
 
   // Fish
