@@ -2,6 +2,7 @@
 // so the game needs no audio files and works offline.
 
 const STORAGE_KEY = 'aquahaven_music';
+const VOLUME_KEY = 'aquahaven_volume';
 const BPM = 74;
 const BEAT = 60 / BPM;
 const BAR = BEAT * 4;
@@ -19,6 +20,7 @@ const MELODY = [72, 74, 76, 79, 81, 84, 86, 88];
 
 let ctx = null;
 let master = null;
+let volumeNode = null;
 let timer = null;
 let nextBarTime = 0;
 let barIndex = 0;
@@ -39,6 +41,19 @@ function writePref(on) {
 }
 wantedOn = readPref();
 
+function readVolume() {
+  try {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY));
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.7;
+  } catch (err) {
+    return 0.7;
+  }
+}
+function writeVolume(v) {
+  try { localStorage.setItem(VOLUME_KEY, String(v)); } catch (err) { /* storage can be off */ }
+}
+let volume = readVolume();
+
 function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
 function ensureContext() {
@@ -57,7 +72,10 @@ function ensureContext() {
   tone.type = 'lowpass';
   tone.frequency.value = 3200;
   tone.Q.value = 0.4;
-  master.connect(tone);
+  volumeNode = ctx.createGain();
+  volumeNode.gain.value = volume;
+  master.connect(volumeNode);
+  volumeNode.connect(tone);
   tone.connect(ctx.destination);
   return ctx;
 }
@@ -188,6 +206,14 @@ export function setMusic(on) {
 export function toggleMusic() {
   setMusic(!wantedOn);
   return wantedOn;
+}
+
+export function musicVolume() { return volume; }
+
+export function setVolume(v) {
+  volume = Math.min(1, Math.max(0, Number(v) || 0));
+  writeVolume(volume);
+  if (volumeNode) volumeNode.gain.value = volume;
 }
 
 export function onMusicChange(fn) {

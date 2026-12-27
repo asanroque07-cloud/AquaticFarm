@@ -1,18 +1,19 @@
 // AquaHaven game logic and UI.
 import {
   initScene, addFish, removeFish, clearFish, setTankScale, setTankKind, setGear, setWaterQuality,
-  setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera, setRoomHomes,
+  setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera, setRoomHomes, setRealism,
 } from './scene.js';
 import {
-  SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_TANKS, START_CASH,
+  SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_TANKS, BASE_HOMES, SPACE_PRICES, START_CASH,
   GROW_PER_SEC, FULL_DECAY, FEED_COOLDOWN, FEED_FULL_LIMIT, BREED_TIME, BREED_COOLDOWN,
   BREED_WATER, GROW_WATER, GROW_FULL, BREED_FULL, MIN_RESTOCK_CASH,
   clamp, fmtMoney, stageOf, sellValue, STAGE_NAME,
 } from './data.js';
-import { unlockMusic, toggleMusic, musicWanted, onMusicChange } from './audio.js';
+import { unlockMusic, toggleMusic, setMusic, musicWanted, musicVolume, setVolume, onMusicChange } from './audio.js';
 
 const SAVE_KEY = 'aquahaven_save_v2';
 const SAVE_VERSION = 3;
+const SETTINGS_KEY = 'aquahaven_settings';
 
 /* ------------------------------------------------------------------ */
 /* Icons                                                               */
@@ -61,9 +62,11 @@ function cacheEls() {
     'fishCardSpecies', 'fishCardName', 'fishCardStage', 'fishCardGrowthBar', 'fishCardFedText', 'fishCardFedBar',
     'fishCardValue', 'fishCardSell', 'mobileGoalsBtn', 'mobileGoalCount', 'goalsCard', 'goalsProgress', 'goalsBar',
     'goalsList', 'toasts', 'panelShell', 'tabs', 'panelBody', 'introModal', 'introStartBtn', 'winModal', 'winStats',
-    'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'musicBtn', 'tankStrip',
+    'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'tankStrip',
     'homePop', 'homePopClose', 'homePopIco', 'homePopKind', 'homePopName', 'homePopMeta',
     'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank', 'shopBtn', 'sheetHandle',
+    'settingsBtn', 'settingsModal', 'settingsClose', 'settingsDoneBtn', 'realismOptions', 'realismNote',
+    'soundToggle', 'soundState', 'volumeRange', 'volumeValue',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -104,6 +107,27 @@ function makeFish(speciesId, opts = {}) {
   };
 }
 function emptyGear() { return { filter: false, heater: false, airpump: false, light: false }; }
+function homeLimit() { return BASE_HOMES + (state ? state.spaceBought || 0 : 0); }
+
+/* Game settings: realism of the 3D view. Sound prefs live in audio.js. */
+const DEFAULT_SETTINGS = { realism: 'high' };
+const REALISM_NOTE = {
+  low: 'Low turns shadows off and uses a simpler picture. Best for older or slower phones.',
+  medium: 'Medium keeps soft shadows with a balanced picture. Good for most devices.',
+  high: 'High uses soft shadows and the sharpest picture. Pick Low if the game feels slow.',
+};
+let settings = { ...DEFAULT_SETTINGS };
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    settings = { ...DEFAULT_SETTINGS, realism: s && REALISM_NOTE[s.realism] ? s.realism : 'high' };
+  } catch (err) {
+    settings = { ...DEFAULT_SETTINGS };
+  }
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) { /* storage can be off */ }
+}
 function makeTank(typeId, opts = {}) {
   const def = TANKS.find((t) => t.id === typeId) || TANKS[0];
   return {
@@ -132,6 +156,7 @@ function newGameState() {
     currentTankId: starter.id,
     goals: { buyFood: false, feed: false, filter: false, breed: false, sell: false, upgrade: false },
     stats: { spent: 0, earned: 0, sold: 0, bought: 0, fed: 0, bred: 0 },
+    spaceBought: 0,
     introSeen: false,
     goalsCelebrated: false,
   };
@@ -194,7 +219,9 @@ function loadState() {
       },
       introSeen: !!s.introSeen,
       goalsCelebrated: !!s.goalsCelebrated,
+      spaceBought: clamp(Math.floor(Number(s.spaceBought) || 0), 0, SPACE_PRICES.length),
     };
+    const saveLimit = Math.max(MAX_TANKS, BASE_HOMES + st.spaceBought);
 
     if (s.version === 2) {
       // Old save: one active tank type plus a list of owned tank types.
@@ -202,7 +229,7 @@ function loadState() {
       if (!owned.includes('starter')) owned.unshift('starter');
       const activeType = owned.includes(s.currentTank) ? s.currentTank : owned[0];
       const list = [];
-      for (const type of owned.slice(0, MAX_TANKS)) {
+      for (const type of owned.slice(0, saveLimit)) {
         if (type === activeType) {
           list.push(makeTank(type, { fish: Array.isArray(s.fish) ? s.fish : [], water: s.water, gear: s.gear, breeding: s.breeding, breedCooldowns: s.breedCooldowns, feedCooldown: s.feedCooldown }));
         } else {
@@ -214,7 +241,7 @@ function loadState() {
       st.currentTankId = curType.id;
     } else {
       if (Array.isArray(s.tanks)) {
-        st.tanks = s.tanks.filter((t) => t && TANKS.some((d) => d.id === t.type)).slice(0, MAX_TANKS).map(cleanTank);
+        st.tanks = s.tanks.filter((t) => t && TANKS.some((d) => d.id === t.type)).slice(0, saveLimit).map(cleanTank);
       }
       const ids = new Set();
       st.tanks = st.tanks.filter((t) => { if (ids.has(t.id)) return false; ids.add(t.id); return true; });
@@ -308,7 +335,7 @@ function showToast(text, tone = 'info') {
   }, 3600);
 }
 function isPaused() {
-  return !els.introModal.hidden || !els.winModal.hidden || !els.confirmModal.hidden;
+  return !els.introModal.hidden || !els.winModal.hidden || !els.confirmModal.hidden || !els.settingsModal.hidden;
 }
 function openModal(el) {
   el.hidden = false;
@@ -441,7 +468,8 @@ function renderTanksTab() {
     </article>`;
   }).join('');
 
-  const full = state.tanks.length >= MAX_TANKS;
+  const limit = homeLimit();
+  const full = state.tanks.length >= limit;
   const shop = TANKS.map((t) => {
     const ownedCount = state.tanks.filter((x) => x.type === t.id).length;
     const freeStarter = t.price === 0;
@@ -456,7 +484,7 @@ function renderTanksTab() {
     if (freeStarter && ownedCount > 0) {
       btn = `<button class="btn btn-item is-owned" type="button" disabled>${icon('check')}Owned</button>`;
     } else if (full && !(freeStarter && ownedCount === 0)) {
-      note = `<div class="item-note">${icon('info')}<span>You own the maximum of ${MAX_TANKS} homes.</span></div>`;
+      note = `<div class="item-note">${icon('info')}<span>You own the maximum of ${limit} homes. Buy more room space below.</span></div>`;
       btn = `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`;
     } else if (missing > 0) {
       note = `<div class="item-note">${icon('info')}<span>You need ${fmtMoney(missing)} more</span></div>`;
@@ -480,9 +508,41 @@ function renderTanksTab() {
     </article>`;
   }).join('');
 
-  return heading('Tanks & ponds', 'Own many homes. Each tank and pond keeps its own fish, water, and gear. Ponds hold more fish and big fish.', `${state.tanks.length}/${MAX_TANKS}`)
+  const spaceList = SPACE_PRICES.map((price, i) => {
+    const owned = i < state.spaceBought;
+    const isNext = i === state.spaceBought;
+    const spotNo = BASE_HOMES + i + 1;
+    const missing = price - state.cash;
+    let note = '';
+    let btn = '';
+    if (owned) {
+      btn = `<button class="btn btn-item is-owned" type="button" disabled>${icon('check')}Owned</button>`;
+    } else if (!isNext) {
+      note = `<div class="item-note">${icon('info')}<span>Buy the earlier room space first.</span></div>`;
+      btn = `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`;
+    } else if (missing > 0) {
+      note = `<div class="item-note">${icon('info')}<span>You need ${fmtMoney(missing)} more</span></div>`;
+      btn = `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`;
+    } else {
+      btn = `<button class="btn btn-buy btn-item" type="button" data-action="buy-space">Buy</button>`;
+    }
+    return `<article class="item ${owned ? 'is-active' : ''}">
+      <div class="item-icon tone-teal">${icon('plus')}</div>
+      <div class="item-main">
+        <div class="item-title"><h3>Room shelf spot ${spotNo}</h3>${owned ? '<span class="tag cold">Owned</span>' : ''}</div>
+        <p class="item-desc">One more space in your room for a new tank or pond.</p>
+        <div class="chips"><span class="chip">Home limit <b>${spotNo}</b></span></div>
+        ${note}
+      </div>
+      <div class="item-side"><span class="item-price ${owned ? 'is-owned' : ''}">${owned ? 'Owned' : fmtMoney(price)}</span>${btn}</div>
+    </article>`;
+  }).join('');
+
+  return heading('Tanks & ponds', 'Own many homes. Each tank and pond keeps its own fish, water, and gear. Ponds hold more fish and big fish.', `${state.tanks.length}/${limit}`)
     + `<h3 class="section-title">Your homes</h3><div class="item-list">${mine}</div>`
-    + `<h3 class="section-title">Buy a new home</h3><div class="item-list">${shop}</div>`;
+    + `<h3 class="section-title">Buy a new home</h3><div class="item-list">${shop}</div>`
+    + `<div class="shop-divider" role="separator"><span>Buy more space</span></div>`
+    + `<h3 class="section-title">Room space</h3><p class="section-sub">Buy more space in your room to put another tank or pond. Each spot raises your home limit by 1.</p><div class="item-list">${spaceList}</div>`;
 }
 
 function renderGearTab() {
@@ -770,7 +830,7 @@ function buyFish(id) {
 function buyTank(typeId) {
   const def = TANKS.find((x) => x.id === typeId);
   if (!def) return;
-  if (state.tanks.length >= MAX_TANKS) { showToast(`You can own up to ${MAX_TANKS} homes.`, 'warn'); return; }
+  if (state.tanks.length >= homeLimit()) { showToast(`You can own up to ${homeLimit()} homes. Buy more room space in Tanks.`, 'warn'); return; }
   if (def.price === 0 && state.tanks.some((t) => t.type === def.id)) { showToast('You already have the free starter tank.', 'info'); return; }
   if (state.cash < def.price) { showToast(`You need ${fmtMoney(def.price - state.cash)} more for the ${def.name}.`, 'warn'); return; }
   state.cash -= def.price;
@@ -785,6 +845,18 @@ function buyTank(typeId) {
     ? `${name} is yours! It is ready for fish. Ponds hold more fish and big fish.`
     : `${name} is yours! It is ready for fish.`;
   showToast(msg, 'good');
+  commit();
+}
+
+function buySpace() {
+  const i = state.spaceBought || 0;
+  if (i >= SPACE_PRICES.length) { showToast('Your room is full. You already own all the room space.', 'info'); return; }
+  const price = SPACE_PRICES[i];
+  if (state.cash < price) { showToast(`You need ${fmtMoney(price - state.cash)} more for room space.`, 'warn'); return; }
+  state.cash -= price;
+  state.stats.spent += price;
+  state.spaceBought = i + 1;
+  showToast(`Room space bought! You can now own up to ${homeLimit()} homes.`, 'good');
   commit();
 }
 
@@ -1234,15 +1306,46 @@ function onHomeClick(hit, x, y) {
   openHomePopover(hit.id, x, y);
 }
 
-/* Music button state */
-function updateMusicBtn() {
-  if (!els.musicBtn) return;
+/* Settings modal: realism and sound */
+function updateSoundUI() {
+  if (!els.soundToggle) return;
   const on = musicWanted();
-  els.musicBtn.innerHTML = icon(on ? 'music' : 'musicOff');
-  els.musicBtn.setAttribute('aria-pressed', String(on));
-  els.musicBtn.setAttribute('aria-label', on ? 'Turn music off' : 'Turn music on');
-  els.musicBtn.title = on ? 'Music on' : 'Music off';
-  els.musicBtn.classList.toggle('is-off', !on);
+  els.soundToggle.setAttribute('aria-checked', String(on));
+  setText(els.soundState, on ? 'On' : 'Off');
+  const v = Math.round(musicVolume() * 100);
+  if (els.volumeRange) {
+    els.volumeRange.value = String(v);
+    els.volumeRange.style.setProperty('--fill', v + '%');
+    els.volumeRange.disabled = !on;
+  }
+  setText(els.volumeValue, v + '%');
+}
+function updateSettingsUI() {
+  if (!els.realismOptions) return;
+  for (const b of els.realismOptions.querySelectorAll('[data-realism]')) {
+    const on = b.dataset.realism === settings.realism;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  setText(els.realismNote, REALISM_NOTE[settings.realism]);
+  updateSoundUI();
+}
+function openSettings() {
+  closeHomePopover();
+  closeGoalsCard();
+  updateSettingsUI();
+  openModal(els.settingsModal);
+}
+function closeSettings() {
+  closeModal(els.settingsModal);
+}
+function setRealismSetting(level) {
+  if (!REALISM_NOTE[level]) return;
+  settings.realism = level;
+  saveSettings();
+  if (sceneReady) setRealism(level);
+  updateSettingsUI();
 }
 
 function bindUI() {
@@ -1278,6 +1381,7 @@ function bindUI() {
     switch (action) {
       case 'buy-fish': buyFish(id); break;
       case 'buy-tank': buyTank(id); break;
+      case 'buy-space': buySpace(); break;
       case 'use-tank': switchTank(id); break;
       case 'buy-gear': buyGear(id); break;
       case 'buy-food': buyFood(id); break;
@@ -1328,15 +1432,35 @@ function bindUI() {
     });
   }
 
-  // Music: start after the first tap or key press, and allow a manual toggle
-  if (els.musicBtn) {
-    els.musicBtn.addEventListener('click', () => {
-      toggleMusic();
-      updateMusicBtn();
-    });
-    onMusicChange(updateMusicBtn);
-    updateMusicBtn();
+  // Settings: realism and sound
+  if (els.settingsBtn) els.settingsBtn.addEventListener('click', openSettings);
+  if (els.settingsClose) els.settingsClose.addEventListener('click', closeSettings);
+  if (els.settingsDoneBtn) els.settingsDoneBtn.addEventListener('click', closeSettings);
+  if (els.settingsModal) {
+    els.settingsModal.addEventListener('click', (e) => { if (e.target === els.settingsModal) closeSettings(); });
   }
+  if (els.realismOptions) {
+    els.realismOptions.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-realism]');
+      if (b) setRealismSetting(b.dataset.realism);
+    });
+  }
+  if (els.soundToggle) {
+    els.soundToggle.addEventListener('click', () => {
+      toggleMusic();
+      updateSoundUI();
+    });
+  }
+  if (els.volumeRange) {
+    els.volumeRange.addEventListener('input', () => {
+      const v = clamp(Number(els.volumeRange.value) || 0, 0, 100);
+      setVolume(v / 100);
+      updateSoundUI();
+      if (v > 0 && !musicWanted()) setMusic(true);
+    });
+  }
+  onMusicChange(() => { if (els.settingsModal && !els.settingsModal.hidden) updateSoundUI(); });
+  updateSoundUI();
   const unlock = () => unlockMusic();
   window.addEventListener('pointerdown', unlock, { once: true, passive: true });
   window.addEventListener('keydown', unlock, { once: true });
@@ -1381,6 +1505,7 @@ function bindUI() {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (els.homePop && !els.homePop.hidden) closeHomePopover();
+    else if (els.settingsModal && !els.settingsModal.hidden) closeSettings();
     else if (!els.confirmModal.hidden) closeModal(els.confirmModal);
     else if (els.goalsCard.classList.contains('show')) closeGoalsCard();
     else if (sheetOpen) closeSheet();
@@ -1403,12 +1528,14 @@ function bindUI() {
 
 function boot() {
   cacheEls();
+  loadSettings();
   paintStaticIcons();
   bindUI();
 
   try {
     initScene(els.tankCanvas, { onFrame, onFishClick, onHomeClick });
     sceneReady = true;
+    setRealism(settings.realism);
   } catch (err) {
     showFatal(err);
     return;

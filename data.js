@@ -1,7 +1,10 @@
 // Shared game data and rules for AquaHaven.
 
 export const MAX_FISH = 24;
-export const MAX_TANKS = 8;
+export const BASE_HOMES = 6;
+// Room space you can buy in the shop. Each spot adds one more home slot.
+export const SPACE_PRICES = [120, 200, 320];
+export const MAX_TANKS = BASE_HOMES + SPACE_PRICES.length;
 export const START_CASH = 100;
 export const GROW_PER_SEC = 0.7;
 export const FULL_DECAY = 0.42;
