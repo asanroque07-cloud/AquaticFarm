@@ -5,9 +5,9 @@ import {
 } from './scene.js';
 import {
   SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_TANKS, BASE_HOMES, SPACE_PRICES, START_CASH,
-  GROW_PER_SEC, FULL_DECAY, FEED_COOLDOWN, FEED_FULL_LIMIT, BREED_TIME, BREED_COOLDOWN,
-  BREED_WATER, GROW_WATER, GROW_FULL, BREED_FULL, MIN_RESTOCK_CASH,
-  clamp, fmtMoney, stageOf, sellValue, STAGE_NAME,
+  GROW_PER_SEC, GROW_STAGE_MULT, FULL_DECAY, FEED_COOLDOWN, FEED_FULL_LIMIT, FEED_GROWTH, BREED_COOLDOWN,
+  BREED_WATER, GROW_WATER, GROW_FULL, BREED_FULL, MIN_RESTOCK_CASH, CLEAN_COOLDOWN, CLEAN_GAIN, RARITY_CLASS,
+  clamp, fmtMoney, fmtTime, stageOf, sellValue, STAGE_NAME,
 } from './data.js';
 import { unlockMusic, toggleMusic, setMusic, musicWanted, musicVolume, setVolume, onMusicChange } from './audio.js';
 
@@ -128,6 +128,17 @@ function loadSettings() {
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) { /* storage can be off */ }
 }
+// Shop pictures: one image per item so players can spot each one at a glance.
+const SHOP_PIC = {
+  fish: (id) => `assets/shop/fish-${id}.jpg`,
+  tank: (id) => `assets/shop/tank-${id}.jpg`,
+  gear: (id) => `assets/shop/gear-${id}.jpg`,
+  food: (id) => `assets/shop/food-${id}.jpg`,
+  space: 'assets/shop/space.jpg',
+};
+function itemPic(src, alt) {
+  return `<div class="item-icon item-pic"><img src="${src}" alt="${alt}" loading="lazy" decoding="async"></div>`;
+}
 function makeTank(typeId, opts = {}) {
   const def = TANKS.find((t) => t.id === typeId) || TANKS[0];
   return {
@@ -140,6 +151,7 @@ function makeTank(typeId, opts = {}) {
     breeding: opts.breeding || [],
     breedCooldowns: opts.breedCooldowns || {},
     feedCooldown: opts.feedCooldown || 0,
+    cleanCooldown: opts.cleanCooldown || 0,
   };
 }
 function newGameState() {
@@ -176,7 +188,12 @@ function cleanFish(f) {
 function cleanBreeding(list) {
   return (Array.isArray(list) ? list : [])
     .filter((b) => b && SPECIES[b.species])
-    .map((b) => ({ id: String(b.id || uid()), species: b.species, remaining: clamp(Number(b.remaining) || 0, 0, BREED_TIME), total: BREED_TIME, fry: 2 }));
+    .map((b) => {
+      const sp = SPECIES[b.species];
+      const hatch = sp.hatchTime || 60;
+      const total = clamp(Number(b.total) || hatch, 1, 600);
+      return { id: String(b.id || uid()), species: b.species, remaining: clamp(Number(b.remaining) || 0, 0, total), total, fry: 2 };
+    });
 }
 /* Clean one saved tank instance and drop fish over its limit. */
 function cleanTank(raw) {
@@ -192,6 +209,7 @@ function cleanTank(raw) {
     breeding: cleanBreeding(raw.breeding),
     breedCooldowns: { ...(raw.breedCooldowns || {}) },
     feedCooldown: Math.max(0, Number(raw.feedCooldown) || 0),
+    cleanCooldown: Math.max(0, Number(raw.cleanCooldown) || 0),
   });
 }
 function nextTankName(typeId, extraCount = 0) {
@@ -296,8 +314,8 @@ function breedStatus(speciesId) {
   const pending = t.breeding.filter((b) => b.species === speciesId);
   const litterSpace = sp.space * 2; // every fish reserves its full adult space
   if (pending.length) {
-    const rem = Math.min(...pending.map((b) => Math.ceil(b.remaining)));
-    return { ok: false, label: 'Breeding ' + rem + 's', reason: 'Fry are on the way' };
+    const rem = Math.min(...pending.map((b) => b.remaining));
+    return { ok: false, label: 'Eggs ' + fmtTime(rem), reason: 'Eggs are hatching' };
   }
   if (adults.length < 2) return { ok: false, label: 'Breed pair', reason: 'Needs 2 adults' };
   const cd = Math.ceil(t.breedCooldowns[speciesId] || 0);
@@ -426,15 +444,18 @@ function renderFishTab() {
     const btn = block
       ? `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`
       : `<button class="btn btn-buy btn-item" type="button" data-action="buy-fish" data-id="${id}">Buy</button>`;
+    const rarity = `<span class="tag ${RARITY_CLASS[sp.rarity] || 'cold'}">${sp.rarity}</span>`;
+    const growthChip = sp.growthRate >= 1 ? 'Grows fast' : sp.growthRate >= 0.78 ? 'Grows steady' : 'Grows slow';
     return `<article class="item">
-      <div class="item-icon tone-${sp.tone}">${icon('fish')}</div>
+      ${itemPic(SHOP_PIC.fish(id), sp.name)}
       <div class="item-main">
-        <div class="item-title"><h3>${sp.name}</h3>${tag}</div>
+        <div class="item-title"><h3>${sp.name}</h3>${rarity}${tag}</div>
         <p class="item-desc">${sp.blurb}</p>
         <div class="chips">
           <span class="chip">${sp.space} L</span>
           ${sp.pondOnly ? '<span class="chip"><b>Pond only</b></span>' : ''}
-          <span class="chip">Grows fast</span>
+          <span class="chip">${growthChip}</span>
+          <span class="chip">Eggs hatch in <b>${fmtTime(sp.hatchTime)}</b></span>
           <span class="chip">Adult sells <b>${fmtMoney(sp.adultValue)}</b></span>
         </div>
         ${note}
@@ -493,7 +514,7 @@ function renderTanksTab() {
       btn = `<button class="btn btn-buy btn-item" type="button" data-action="buy-tank" data-id="${t.id}">Buy</button>`;
     }
     return `<article class="item">
-      <div class="item-icon ${t.kind === 'pond' ? 'tone-cyan' : 'tone-teal'}">${icon(kindIcon)}</div>
+      ${itemPic(SHOP_PIC.tank(t.id), t.name)}
       <div class="item-main">
         <div class="item-title"><h3>${t.name}</h3>${tag}</div>
         <p class="item-desc">${t.blurb}</p>
@@ -527,7 +548,7 @@ function renderTanksTab() {
       btn = `<button class="btn btn-buy btn-item" type="button" data-action="buy-space">Buy</button>`;
     }
     return `<article class="item ${owned ? 'is-active' : ''}">
-      <div class="item-icon tone-teal">${icon('plus')}</div>
+      ${itemPic(SHOP_PIC.space, 'Room shelf spot')}
       <div class="item-main">
         <div class="item-title"><h3>Room shelf spot ${spotNo}</h3>${owned ? '<span class="tag cold">Owned</span>' : ''}</div>
         <p class="item-desc">One more space in your room for a new tank or pond.</p>
@@ -557,7 +578,7 @@ function renderGearTab() {
         ? `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`
         : `<button class="btn btn-buy btn-item" type="button" data-action="buy-gear" data-id="${g.id}">Buy</button>`;
     return `<article class="item ${owned ? 'is-active' : ''}">
-      <div class="item-icon tone-teal">${icon(g.icon)}</div>
+      ${itemPic(SHOP_PIC.gear(g.id), g.name)}
       <div class="item-main">
         <div class="item-title"><h3>${g.name}</h3>${owned ? '<span class="tag cold">Installed</span>' : ''}</div>
         <p class="item-desc">${g.blurb}</p>
@@ -578,7 +599,7 @@ function renderFoodTab() {
       ? `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`
       : `<button class="btn btn-buy btn-item" type="button" data-action="buy-food" data-id="${f.id}">Buy</button>`;
     return `<article class="item">
-      <div class="item-icon tone-${f.tone}">${icon(f.icon)}</div>
+      ${itemPic(SHOP_PIC.food(f.id), f.name)}
       <div class="item-main">
         <div class="item-title"><h3>${f.name}</h3><span class="tag cold">${f.units} feeds</span></div>
         <p class="item-desc">${f.blurb}</p>
@@ -607,7 +628,7 @@ function renderMyFishTab() {
   const banner = t.breeding.length
     ? `<div class="breeding-banner">
         <div class="breeding-title">${icon('heart')}<span>Nursery — fry on the way</span></div>
-        ${t.breeding.map((b) => `<div class="breeding-chip"><span>${SPECIES[b.species].name}</span><span>· ${b.fry} fry</span><span class="timer-pill" data-live="timer-${b.id}">${Math.ceil(b.remaining)}s</span></div>`).join('')}
+        ${t.breeding.map((b) => `<div class="breeding-chip"><span>${SPECIES[b.species].name}</span><span>· ${b.fry} eggs</span><span class="timer-pill" data-live="timer-${b.id}">${fmtTime(b.remaining)}</span></div>`).join('')}
       </div>`
     : '';
 
@@ -652,10 +673,19 @@ function renderMyFishTab() {
     <button class="btn btn-buy" type="button" data-action="goto-tab" data-tab="fish">Browse fish</button>
   </div>`;
 
-  const tip = `<div class="tip-row">${icon('info')}<span>Fish grow when water quality is ${GROW_WATER}%+ and Fed is ${GROW_FULL}%+. Breed when water is ${BREED_WATER}%+, the pair is well fed, and there is room for 2 fry at adult size. Fry are born 12 seconds after breeding starts. Food, water, and breeding work on all your homes at the same time.</span></div>`;
+  const cleanCd = Math.ceil(t.cleanCooldown || 0);
+  const cleanNote = t.water < 70
+    ? 'The tank looks dirty. Algae grows on the glass and waste settles on the sand.'
+    : 'Dirty tanks grow algae on the glass and waste on the sand. Clean the tank to raise water quality.';
+  const care = `<div class="care-row">
+    <div class="care-copy">${icon('droplet')}<div><strong>Tank care</strong><span>${cleanNote}</span></div></div>
+    <button class="btn btn-teal btn-sm" type="button" data-action="clean-tank" ${cleanCd > 0 ? 'disabled' : ''}>${cleanCd > 0 ? 'Cleaning ' + cleanCd + 's' : 'Clean tank'}</button>
+  </div>`;
+
+  const tip = `<div class="tip-row">${icon('info')}<span>Fish grow when water quality is ${GROW_WATER}%+ and Fed is ${GROW_FULL}%+. Fry grow fast. Adults grow slowly and are the only fish that can breed. Breed when water is ${BREED_WATER}%+, the pair is well fed, and there is room for 2 eggs at adult size. Eggs hatch in 1 minute. Rare fish take longer. Food, water, and eggs work in all your homes at the same time.</span></div>`;
 
   return heading('My fish', `Feed adults, breed pairs, and sell fish in ${t.name}.`, `${t.fish.length}/${def.maxFish}`)
-    + summary + banner + (t.fish.length ? groups : empty) + tip;
+    + summary + care + banner + (t.fish.length ? groups : empty) + tip;
 }
 
 /* Settings for see-through "Fish at 55%" fast bars are handled live. */
@@ -674,7 +704,13 @@ function refreshLivePanel() {
   }
   for (const b of cur().breeding) {
     const t = els.panelBody.querySelector(`[data-live="timer-${b.id}"]`);
-    if (t) setText(t, `${Math.max(0, Math.ceil(b.remaining))}s`);
+    if (t) setText(t, fmtTime(b.remaining));
+  }
+  const cleanBtn = els.panelBody.querySelector('[data-action="clean-tank"]');
+  if (cleanBtn) {
+    const cd = Math.ceil(cur().cleanCooldown || 0);
+    cleanBtn.disabled = cd > 0;
+    setText(cleanBtn, cd > 0 ? 'Cleaning ' + cd + 's' : 'Clean tank');
   }
   for (const btn of els.panelBody.querySelectorAll('[data-breed-species]')) {
     const sid = btn.dataset.breedSpecies;
@@ -914,7 +950,7 @@ function feedTank(tankArg) {
   const premium = state.food.premium > 0;
   if (premium) state.food.premium -= 1; else state.food.basic -= 1;
   const raise = premium ? 70 : 55;
-  const boost = premium ? 9 : 5;
+  const boost = FEED_GROWTH[premium ? 'premium' : 'basic'];
   for (const f of t.fish) {
     f.fullness = Math.min(100, f.fullness + raise);
     if (f.growth < 100) f.growth = Math.min(100, f.growth + boost);
@@ -932,6 +968,19 @@ function feedTank(tankArg) {
   const n = t.fish.length;
   const extra = state.tanks.length > 1 ? ' Other homes wait for their own feeding.' : '';
   showToast(`${n} fish in ${t.name} fed with ${premium ? 'premium pellets' : 'flakes'}. Growth +${boost} each.${extra}`, 'good');
+  commit();
+}
+
+function doWaterChange() {
+  const t = cur();
+  const cd = Math.ceil(t.cleanCooldown || 0);
+  if (cd > 0) { showToast(`Water change is ready in ${cd}s.`, 'info'); return; }
+  if (t.water >= 99) { showToast(`${t.name} is already clean.`, 'info'); return; }
+  const before = t.water;
+  t.water = Math.min(100, t.water + CLEAN_GAIN);
+  t.cleanCooldown = CLEAN_COOLDOWN;
+  if (sceneReady) setWaterQuality(t.water);
+  showToast(`Water change done in ${t.name}. Water quality +${Math.round(t.water - before)}%.`, 'good');
   commit();
 }
 
@@ -959,10 +1008,11 @@ function breedSpecies(sid) {
   const t = cur();
   const adults = t.fish.filter((f) => f.species === sid && stageOf(f.growth) === 'adult');
   for (const f of adults) f.fullness = Math.max(15, f.fullness - 18);
-  t.breeding.push({ id: 'b' + uid(), species: sid, remaining: BREED_TIME, total: BREED_TIME, fry: 2 });
+  const hatch = sp.hatchTime || 60;
+  t.breeding.push({ id: 'b' + uid(), species: sid, remaining: hatch, total: hatch, fry: 2 });
   state.goals.breed = true;
   syncEggs();
-  showToast(`A pair of ${sp.name} is breeding in ${t.name}. 2 fry in ${BREED_TIME} seconds.`, 'good');
+  showToast(`A pair of ${sp.name} laid eggs in ${t.name}. 2 fry hatch in ${fmtTime(hatch)}.`, 'good');
   commit();
 }
 
@@ -986,7 +1036,7 @@ function finishBreeding(tank, id) {
   tank.breedCooldowns[b.species] = BREED_COOLDOWN;
   state.stats.bred += names.length;
   if (isCur && sceneReady) syncEggs();
-  if (names.length) showToast(`${names.join(' and ')} — ${names.length} new ${sp.name} fry in ${tank.name}!`, 'good');
+  if (names.length) showToast(`${names.join(' and ')} — ${names.length} new ${sp.name} fry hatched in ${tank.name}!`, 'good');
   else showToast(`${tank.name} is full, so the fry could not stay. Sell some fish first.`, 'warn');
   syncRoomHomes();
   saveState();
@@ -1109,6 +1159,7 @@ function simulate(dt) {
 
     // Cooldowns
     if (tank.feedCooldown > 0) tank.feedCooldown = Math.max(0, tank.feedCooldown - dt);
+    if (tank.cleanCooldown > 0) tank.cleanCooldown = Math.max(0, tank.cleanCooldown - dt);
     for (const key of Object.keys(tank.breedCooldowns)) {
       tank.breedCooldowns[key] -= dt;
       if (tank.breedCooldowns[key] <= 0) delete tank.breedCooldowns[key];
@@ -1120,7 +1171,8 @@ function simulate(dt) {
       f.fullness = Math.max(0, f.fullness - FULL_DECAY * dt);
       if (tank.water >= GROW_WATER && f.fullness >= GROW_FULL && f.growth < 100) {
         const sp = SPECIES[f.species];
-        f.growth = Math.min(100, f.growth + dt * GROW_PER_SEC * sp.growthRate * (tank.gear.light ? 1.25 : 1));
+        const slow = GROW_STAGE_MULT[stageOf(f.growth)] || 1;
+        f.growth = Math.min(100, f.growth + dt * GROW_PER_SEC * sp.growthRate * slow * (tank.gear.light ? 1.25 : 1));
       }
       const nowStage = stageOf(f.growth);
       if (nowStage !== f._runtimeStage) {
@@ -1180,7 +1232,12 @@ function onFrame(dt) {
 function beginState() {
   for (const tank of state.tanks) {
     for (const f of tank.fish) f._runtimeStage = stageOf(f.growth);
-    for (const b of tank.breeding) { b.total = BREED_TIME; b.fry = 2; }
+    for (const b of tank.breeding) {
+      const hatch = SPECIES[b.species].hatchTime || 60;
+      if (!b.total || b.total > 600) b.total = hatch;
+      b.remaining = clamp(b.remaining, 0, b.total);
+      b.fry = 2;
+    }
   }
   showCurrentTank();
   renderTabs();
@@ -1402,6 +1459,7 @@ function bindUI() {
       case 'buy-food': buyFood(id); break;
       case 'sell-fish': sellFish(id); break;
       case 'breed': breedSpecies(id); break;
+      case 'clean-tank': doWaterChange(); break;
       case 'select-fish': selectFish(id); break;
       case 'goto-tab': setActiveTab(el.dataset.tab || 'fish'); break;
       default: break;
