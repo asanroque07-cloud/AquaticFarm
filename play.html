@@ -123,8 +123,8 @@
           <small id="feedSub">Buy food</small>
         </span>
       </button>
-      <button class="icon-btn" id="musicBtn" type="button" aria-label="Turn music off" aria-pressed="true" title="Music on">
-        <span data-icon="music"></span>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Open settings" title="Settings">
+        <span data-icon="gear"></span>
       </button>
       <button class="icon-btn" id="resetBtn" type="button" aria-label="Start a new game" title="New game">
         <span data-icon="reset"></span>
@@ -248,6 +248,39 @@
       <p class="modal-lead">You fed, bred, and sold your first fish. Here is a <strong>$25 grant</strong> for your next upgrade.</p>
       <div class="win-stats" id="winStats"></div>
       <button class="btn btn-primary btn-lg btn-block" id="winContinueBtn" type="button">Keep building</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="modal settings-modal">
+      <button class="settings-close" id="settingsClose" type="button" aria-label="Close settings">
+        <span data-icon="close"></span>
+      </button>
+      <span class="eyebrow">Game settings</span>
+      <h2 id="settingsTitle">Settings</h2>
+      <div class="setting-block">
+        <div class="setting-head"><strong>Realism</strong><span>How detailed the 3D view looks.</span></div>
+        <div class="segmented" id="realismOptions" role="radiogroup" aria-label="Realism">
+          <button type="button" class="seg-btn" data-realism="low" role="radio" aria-checked="false"><b>Low</b><small>Fast</small></button>
+          <button type="button" class="seg-btn" data-realism="medium" role="radio" aria-checked="false"><b>Medium</b><small>Balanced</small></button>
+          <button type="button" class="seg-btn" data-realism="high" role="radio" aria-checked="false"><b>High</b><small>Best look</small></button>
+        </div>
+        <p class="setting-note" id="realismNote">High uses soft shadows and the sharpest picture. Pick Low if the game feels slow.</p>
+      </div>
+      <div class="setting-divider"></div>
+      <div class="setting-block">
+        <div class="setting-head"><strong>Sound</strong><span>Calm music while you play.</span></div>
+        <button class="switch-row" id="soundToggle" type="button" role="switch" aria-checked="true">
+          <span class="switch-copy"><strong>Music</strong><small id="soundState">On</small></span>
+          <span class="switch-track"><i></i></span>
+        </button>
+        <label class="volume-row" for="volumeRange">
+          <span>Volume</span>
+          <input id="volumeRange" type="range" min="0" max="100" step="5" value="70" aria-label="Music volume">
+          <strong id="volumeValue">70%</strong>
+        </label>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" id="settingsDoneBtn" type="button">Done</button>
     </div>
   </div>
 

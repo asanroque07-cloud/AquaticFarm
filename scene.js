@@ -12,8 +12,9 @@ let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
 let pondGroup = null, pondWaterMat = null, pondPads = [], pondRipples = [];
 let tankKind = 'tank';
 // Shelf rack in the room that shows the other homes (tanks and ponds)
-const RACK = { cols: [6.75, 8.65], rows: [-2.9, -0.35, 2.2], z: -2.6, w: 1.7, h: 2.0, d: 1.0 };
-const RACK_X_MAX = 10.2;
+const RACK = { cols: [6.75, 8.65, 10.55], rows: [-2.9, -0.35, 2.2], z: -2.6, w: 1.7, h: 2.0, d: 1.0 };
+const RACK_X_MAX = 12.1;
+const RACK_SLOTS = RACK.cols.length * RACK.rows.length;
 let rackGroup = null, roomHomesGroup = null, roomSlotCount = 0;
 let homeHits = [], roomFishAnim = [];
 let onHomeClickCb = null;
@@ -29,6 +30,13 @@ let elapsed = 0, lastTs = 0;
 let onFrameCb = null, onFishClickCb = null;
 let selectedId = null;
 let qualityTarget = 100, qualityShown = 100;
+let keyLight = null;
+let realism = 'high';
+const REALISM = {
+  low: { pixelRatio: 1, shadows: false, shadowSize: 512 },
+  medium: { pixelRatio: 1.5, shadows: true, shadowSize: 1024 },
+  high: { pixelRatio: 2, shadows: true, shadowSize: 2048 },
+};
 
 const cam = { az: 0.38, el: 0.17, zoom: 1, target: new THREE.Vector3(0, 0.8, 0) };
 const DEFAULT_CAM = { az: 0.38, el: 0.17, zoom: 1 };
@@ -95,9 +103,9 @@ export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   onFishClickCb = onFishClick;
   onHomeClickCb = onHomeClick || null;
 
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: realism !== 'low', alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, REALISM[realism].pixelRatio));
+  renderer.shadowMap.enabled = REALISM[realism].shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -114,7 +122,7 @@ export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   buildFishHighlight();
   buildFoodPoints();
   bindControls();
-  onResize();
+  applyRealism();
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
 
@@ -146,9 +154,10 @@ function buildLights() {
   scene.add(new THREE.HemisphereLight(0xcdefff, 0x2d1e16, 2.15));
 
   const key = new THREE.DirectionalLight(0xfff1dc, 2.55);
+  keyLight = key;
   key.position.set(7, 13, 11);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(REALISM[realism].shadowSize, REALISM[realism].shadowSize);
   key.shadow.camera.left = -11;
   key.shadow.camera.right = 11;
   key.shadow.camera.top = 11;
@@ -698,15 +707,16 @@ export function setRoomHomes(homes) {
   }
   homeHits = [];
   roomFishAnim = [];
-  const list = Array.isArray(homes) ? homes.slice(0, 6) : [];
+  const list = Array.isArray(homes) ? homes.slice(0, RACK_SLOTS) : [];
   let i = 0;
+  const cols = RACK.cols.length;
   for (const h of list) {
-    buildMiniHome(h, RACK.cols[i % 2], RACK.rows[Math.floor(i / 2)], RACK.z, roomHomesGroup);
+    buildMiniHome(h, RACK.cols[i % cols], RACK.rows[Math.floor(i / cols)], RACK.z, roomHomesGroup);
     i++;
   }
-  if (i < 6) {
+  if (i < RACK_SLOTS) {
     // First free slot: click it to add a new tank or pond
-    buildAddSlot(RACK.cols[i % 2], RACK.rows[Math.floor(i / 2)], RACK.z, roomHomesGroup);
+    buildAddSlot(RACK.cols[i % cols], RACK.rows[Math.floor(i / cols)], RACK.z, roomHomesGroup);
     i++;
   }
   roomSlotCount = i;
@@ -1570,13 +1580,42 @@ function updateViewOffset() {
   }
   if (ox || oy) camera.setViewOffset(w, h, ox, oy, w, h);
 }
+function currentPixelRatio() {
+  return Math.min(window.devicePixelRatio || 1, REALISM[realism].pixelRatio);
+}
 function onResize() {
   if (!renderer) return;
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(currentPixelRatio());
   renderer.setSize(w, h, false);
   updateViewOffset();
   applyCamera();
+}
+
+/* Realism setting: shadows and picture sharpness. low / medium / high */
+function applyRealism() {
+  if (!renderer) return;
+  const q = REALISM[realism];
+  renderer.setPixelRatio(currentPixelRatio());
+  renderer.shadowMap.enabled = q.shadows;
+  if (keyLight) {
+    if (keyLight.shadow.mapSize.x !== q.shadowSize) {
+      if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; }
+      keyLight.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+    }
+  }
+  if (scene) {
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) m.needsUpdate = true;
+    });
+  }
+  onResize();
+}
+export function setRealism(level) {
+  realism = REALISM[level] ? level : 'high';
+  applyRealism();
 }
 
 /* ------------------------------------------------------------------ */
