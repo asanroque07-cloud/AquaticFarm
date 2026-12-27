@@ -1,5 +1,5 @@
 // AquaHaven service worker: keeps the app shell available offline.
-const CACHE = 'aquahaven-v5';
+const CACHE = 'aquahaven-v6';
 const SHELL = [
   './',
   './play.html',
