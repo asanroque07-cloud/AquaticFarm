@@ -1213,13 +1213,28 @@ function paintStaticIcons() {
 function finishLoader() {
   const loader = document.getElementById('gameLoader');
   if (!loader) return;
-  const minShow = 3200;
+  const minShow = 4800;
   const start = performance.now();
+  const hint = loader.querySelector('.loader-hint');
+  const stages = [
+    [1600, 'Filling the tank…'],
+    [3000, 'Warming the water…'],
+    [4100, 'Welcoming the fish…'],
+  ];
+  for (const [ms, text] of stages) {
+    setTimeout(() => {
+      if (!hint || loader.classList.contains('is-done')) return;
+      hint.textContent = text;
+      hint.classList.remove('hint-swap');
+      void hint.offsetWidth;
+      hint.classList.add('hint-swap');
+    }, ms);
+  }
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const wait = Math.max(0, minShow - (performance.now() - start));
     setTimeout(() => {
       loader.classList.add('is-done');
-      setTimeout(() => { loader.hidden = true; }, 700);
+      setTimeout(() => { loader.hidden = true; }, 1100);
     }, wait);
   }));
 }

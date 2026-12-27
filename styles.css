@@ -936,7 +936,7 @@ h1, h2, h3, p { margin: 0; }
     radial-gradient(45% 45% at 84% 10%, rgba(255, 160, 90, 0.14) 0%, rgba(8, 30, 43, 0) 70%),
     linear-gradient(165deg, #0a2231 0%, #061520 52%, #030c14 100%);
   opacity: 1;
-  transition: opacity 0.6s ease;
+  transition: opacity 0.9s ease;
 }
 .game-loader.is-done { opacity: 0; pointer-events: none; }
 .loader-inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; }
@@ -983,7 +983,7 @@ h1, h2, h3, p { margin: 0; }
   content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 46%, transparent 60%);
   transform: translateX(-120%);
-  animation: tankSheen 4.2s ease-in-out infinite;
+  animation: tankSheen 6s ease-in-out infinite;
 }
 .tank-sand {
   position: absolute; left: -10%; right: -10%; bottom: -16%; height: 36%; z-index: 1;
@@ -991,34 +991,40 @@ h1, h2, h3, p { margin: 0; }
   background: linear-gradient(180deg, #dca766 0%, #9a6a3a 62%, #6b4524 100%);
   box-shadow: inset 0 6px 12px rgba(255, 223, 170, 0.32);
 }
-.tank-plant { position: absolute; right: 7%; bottom: 12%; width: 24%; height: auto; z-index: 2; transform-origin: 50% 100%; animation: plantSway 3.8s ease-in-out infinite alternate; }
+.tank-plant { position: absolute; right: 7%; bottom: 12%; width: 24%; height: auto; z-index: 2; transform-origin: 50% 100%; animation: plantSway 5s ease-in-out infinite alternate; }
 .loader-fish {
   position: absolute; left: 25%; top: 24%; width: 50%; height: auto; z-index: 3;
   overflow: visible;
   filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.28));
-  animation: loaderSwim 5.4s ease-in-out infinite;
+  animation: loaderSwim 7.2s ease-in-out infinite;
 }
-.fish-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: fishWag 0.62s ease-in-out infinite alternate; }
-.fish-fin { transform-box: fill-box; transform-origin: 0% 50%; animation: fishFin 0.8s ease-in-out infinite alternate; }
-.fish-dorsal { transform-box: fill-box; transform-origin: 50% 100%; animation: fishFin 0.9s ease-in-out infinite alternate; }
-.fish-bellyfin { transform-box: fill-box; transform-origin: 50% 0%; animation: fishFin 0.75s ease-in-out infinite alternate; }
+.fish-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: fishWag 1s ease-in-out infinite alternate; }
+.fish-fin { transform-box: fill-box; transform-origin: 0% 50%; animation: fishFin 1.2s ease-in-out infinite alternate; }
+.fish-dorsal { transform-box: fill-box; transform-origin: 50% 100%; animation: fishFin 1.35s ease-in-out infinite alternate; }
+.fish-bellyfin { transform-box: fill-box; transform-origin: 50% 0%; animation: fishFin 1.1s ease-in-out infinite alternate; }
 .lb {
   position: absolute; z-index: 4; bottom: 18%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95), rgba(180, 240, 255, 0.25) 60%, rgba(180, 240, 255, 0.08));
   border: 1px solid rgba(220, 250, 255, 0.5);
   opacity: 0;
-  animation: loaderRise 3.8s linear infinite;
+  animation: loaderRise 5.6s linear infinite;
 }
-.lb.b1 { left: 13%; width: 6px; height: 6px; animation-duration: 3.4s; }
-.lb.b2 { left: 27%; width: 9px; height: 9px; animation-duration: 4.2s; animation-delay: 0.9s; }
-.lb.b3 { left: 56%; width: 5px; height: 5px; animation-duration: 3.1s; animation-delay: 1.7s; }
-.lb.b4 { left: 72%; width: 8px; height: 8px; animation-duration: 4.5s; animation-delay: 0.4s; }
-.lb.b5 { left: 86%; width: 6px; height: 6px; animation-duration: 3.7s; animation-delay: 2.3s; }
-.loader-bar { width: min(220px, 60vw); height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin-top: 2px; }
-.loader-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #37d6c4, #62d9ff); animation: loaderFill 3s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
-.game-loader.is-done .loader-bar i { animation: none; width: 100%; transition: width 0.3s ease; }
-.loader-hint { font-size: 12.5px; font-weight: 600; letter-spacing: 0.3px; color: #96b7c3; animation: loaderPulse 1.6s ease-in-out infinite; }
+.lb.b1 { left: 13%; width: 6px; height: 6px; animation-duration: 5s; }
+.lb.b2 { left: 27%; width: 9px; height: 9px; animation-duration: 6.2s; animation-delay: 0.9s; }
+.lb.b3 { left: 56%; width: 5px; height: 5px; animation-duration: 4.6s; animation-delay: 1.7s; }
+.lb.b4 { left: 72%; width: 8px; height: 8px; animation-duration: 6.6s; animation-delay: 0.4s; }
+.lb.b5 { left: 86%; width: 6px; height: 6px; animation-duration: 5.4s; animation-delay: 2.3s; }
+.loader-bar { width: min(240px, 62vw); height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin-top: 2px; }
+.loader-bar i {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, #37d6c4, #62d9ff, #9af0ff, #37d6c4);
+  background-size: 220% 100%;
+  animation: loaderFill 4.6s cubic-bezier(0.25, 0.55, 0.2, 1) forwards, loaderShine 2.4s linear infinite;
+}
+.game-loader.is-done .loader-bar i { animation: none; width: 100%; transition: width 0.4s ease; }
+.loader-hint { font-size: 12.5px; font-weight: 600; letter-spacing: 0.3px; color: #96b7c3; animation: loaderPulse 1.9s ease-in-out infinite; }
+.loader-hint.hint-swap { animation: hintSwap 0.55s ease both, loaderPulse 1.9s ease-in-out 0.55s infinite; }
 
 @keyframes loaderSwim {
   0% { transform: translate(-24%, 0) scaleX(1); }
@@ -1037,8 +1043,10 @@ h1, h2, h3, p { margin: 0; }
 }
 @keyframes plantSway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
 @keyframes tankSheen { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(130%); } }
-@keyframes loaderFill { 0% { width: 0; } 55% { width: 62%; } 100% { width: 86%; } }
+@keyframes loaderFill { 0% { width: 0; } 50% { width: 60%; } 100% { width: 95%; } }
+@keyframes loaderShine { from { background-position: 0% 0; } to { background-position: 220% 0; } }
 @keyframes loaderPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes hintSwap { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-height: 640px) {
   .loader-inner { gap: 14px; }
@@ -1048,7 +1056,7 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .loader-fish { animation: none; transform: none; }
-  .fish-tail, .fish-fin, .fish-dorsal, .fish-bellyfin, .lb, .loader-tank::before, .loader-tank .tank-plant, .loader-pill i, .loader-hint { animation: none; }
+  .fish-tail, .fish-fin, .fish-dorsal, .fish-bellyfin, .lb, .loader-tank::before, .loader-tank .tank-plant, .loader-pill i, .loader-hint, .loader-hint.hint-swap { animation: none; }
   .loader-bar i { animation: none; width: 100%; }
   .game-loader { transition: none; }
   .panel-shell { transition: none; }
