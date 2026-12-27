@@ -1,5 +1,5 @@
 // AquaHaven service worker: keeps the app shell available offline.
-const CACHE = 'aquahaven-v7';
+const CACHE = 'aquahaven-v8';
 const SHELL = [
   './',
   './play.html',
@@ -20,6 +20,29 @@ const SHELL = [
   './icons/apple-touch-icon.png',
   './assets/preview-desktop.jpg',
   './assets/preview-phone.jpg',
+  './assets/shop/fish-common.jpg',
+  './assets/shop/fish-fantail.jpg',
+  './assets/shop/fish-oranda.jpg',
+  './assets/shop/fish-ranchu.jpg',
+  './assets/shop/fish-koi.jpg',
+  './assets/shop/fish-betta.jpg',
+  './assets/shop/fish-angelfish.jpg',
+  './assets/shop/fish-neon.jpg',
+  './assets/shop/fish-guppy.jpg',
+  './assets/shop/fish-arowana.jpg',
+  './assets/shop/tank-starter.jpg',
+  './assets/shop/tank-community.jpg',
+  './assets/shop/tank-showcase.jpg',
+  './assets/shop/tank-grand.jpg',
+  './assets/shop/tank-pond.jpg',
+  './assets/shop/tank-bigpond.jpg',
+  './assets/shop/gear-filter.jpg',
+  './assets/shop/gear-heater.jpg',
+  './assets/shop/gear-airpump.jpg',
+  './assets/shop/gear-light.jpg',
+  './assets/shop/food-basic.jpg',
+  './assets/shop/food-premium.jpg',
+  './assets/shop/space.jpg',
 ];
 
 self.addEventListener('install', (event) => {

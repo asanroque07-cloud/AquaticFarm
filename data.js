@@ -6,36 +6,46 @@ export const BASE_HOMES = 6;
 export const SPACE_PRICES = [120, 200, 320];
 export const MAX_TANKS = BASE_HOMES + SPACE_PRICES.length;
 export const START_CASH = 100;
-export const GROW_PER_SEC = 0.7;
+export const GROW_PER_SEC = 0.24;
+// Fish grow slower as they get older: fry grow fast, adults creep.
+export const GROW_STAGE_MULT = { fry: 1.0, juvenile: 0.75, adult: 0.5 };
 export const FULL_DECAY = 0.42;
 export const FEED_COOLDOWN = 6;
 export const FEED_FULL_LIMIT = 95;
-export const BREED_TIME = 12;
+export const FEED_GROWTH = { basic: 1.2, premium: 2.0 };
+export const BREED_TIME = 60;          // default hatch time in seconds
 export const BREED_COOLDOWN = 18;
 export const BREED_WATER = 65;
 export const GROW_WATER = 40;
 export const GROW_FULL = 35;
 export const BREED_FULL = 45;
 export const MIN_RESTOCK_CASH = 18;
+// Water change (clean the tank by hand).
+export const CLEAN_COOLDOWN = 25;
+export const CLEAN_GAIN = 32;
+export const RARITY_CLASS = { Common: 'r-common', Uncommon: 'r-uncommon', Rare: 'r-rare', Epic: 'r-epic' };
 
 export const SPECIES = {
   common: {
     id: 'common', name: 'Common Goldfish', price: 10, adultValue: 18, space: 12,
     temp: 'cold', growthRate: 1.0, baseScale: 0.9, swimSpeed: 0.62, tone: 'orange',
+    rarity: 'Common', hatchTime: 60,
     bodyScale: [0.58, 0.36, 0.25], bodyColor: 0xf47a1d, finColor: 0xff9b45, belly: 0xffd27f,
     tail: 'single', tailScale: [0.9, 0.72], dorsal: [0.85, 0.75], anal: [0.6, 0.5],
-    blurb: 'Hardy starter fish. Easy to breed and quick to grow.',
+    blurb: 'Hardy starter fish. Easy to breed and steady to grow.',
   },
   fantail: {
     id: 'fantail', name: 'Fantail Goldfish', price: 22, adultValue: 40, space: 20,
     temp: 'cold', growthRate: 0.9, baseScale: 0.95, swimSpeed: 0.5, tone: 'orange',
+    rarity: 'Common', hatchTime: 60,
     bodyScale: [0.52, 0.4, 0.27], bodyColor: 0xf26a1b, finColor: 0xffb668, belly: 0xffe3ae,
     tail: 'double', tailScale: [0.95, 0.82], dorsal: [0.95, 0.85], anal: [0.8, 0.6],
     blurb: 'Flowing double tail. A graceful step up.',
   },
   oranda: {
     id: 'oranda', name: 'Oranda Goldfish', price: 38, adultValue: 68, space: 24,
-    temp: 'cold', growthRate: 0.82, baseScale: 1.0, swimSpeed: 0.46, tone: 'gold',
+    temp: 'cold', growthRate: 0.8, baseScale: 1.0, swimSpeed: 0.46, tone: 'gold',
+    rarity: 'Uncommon', hatchTime: 100,
     bodyScale: [0.5, 0.42, 0.29], bodyColor: 0xf7f2ea, finColor: 0xff9848, belly: 0xffffff,
     patches: [0xf57d2a], wenColor: 0xff7d33,
     tail: 'double', tailScale: [0.95, 0.82], dorsal: [0.9, 0.8], anal: [0.8, 0.55],
@@ -43,7 +53,8 @@ export const SPECIES = {
   },
   ranchu: {
     id: 'ranchu', name: 'Ranchu Goldfish', price: 32, adultValue: 58, space: 24,
-    temp: 'cold', growthRate: 0.85, baseScale: 0.95, swimSpeed: 0.44, tone: 'orange',
+    temp: 'cold', growthRate: 0.8, baseScale: 0.95, swimSpeed: 0.44, tone: 'orange',
+    rarity: 'Rare', hatchTime: 140,
     bodyScale: [0.5, 0.42, 0.3], bodyColor: 0xf56b2a, finColor: 0xffb37a, belly: 0xffe7c2,
     wenColor: 0xffd39c, noDorsal: true,
     tail: 'double', tailScale: [0.86, 0.7], dorsal: [0, 0], anal: [0.75, 0.55],
@@ -51,7 +62,8 @@ export const SPECIES = {
   },
   koi: {
     id: 'koi', name: 'Butterfly Koi', price: 55, adultValue: 110, space: 50,
-    temp: 'cold', growthRate: 0.7, baseScale: 1.2, swimSpeed: 0.55, tone: 'gold',
+    temp: 'cold', growthRate: 0.65, baseScale: 1.2, swimSpeed: 0.55, tone: 'gold',
+    rarity: 'Rare', hatchTime: 150,
     bodyScale: [0.68, 0.32, 0.23], bodyColor: 0xfbf7ef, finColor: 0xffb266, belly: 0xffffff,
     patches: [0xf37a2a, 0x262930, 0xf37a2a], longFin: true,
     tail: 'single', tailScale: [1.12, 0.95], dorsal: [1.2, 1.0], anal: [1.0, 0.75],
@@ -59,7 +71,8 @@ export const SPECIES = {
   },
   betta: {
     id: 'betta', name: 'Betta', price: 16, adultValue: 30, space: 8,
-    temp: 'tropical', growthRate: 1.0, baseScale: 0.85, swimSpeed: 0.5, tone: 'violet',
+    temp: 'tropical', growthRate: 0.85, baseScale: 0.85, swimSpeed: 0.5, tone: 'violet',
+    rarity: 'Uncommon', hatchTime: 80,
     bodyScale: [0.44, 0.35, 0.22], bodyColor: 0x3651ee, finColor: 0x8d5bf7, tailOverlay: 0xff6fb5,
     belly: 0xff6f91,
     tail: 'veil', tailScale: [1.12, 1.1], dorsal: [1.45, 1.4], anal: [1.4, 1.1],
@@ -67,7 +80,8 @@ export const SPECIES = {
   },
   angelfish: {
     id: 'angelfish', name: 'Angelfish', price: 26, adultValue: 48, space: 20,
-    temp: 'tropical', growthRate: 0.85, baseScale: 1.0, swimSpeed: 0.48, tone: 'cyan',
+    temp: 'tropical', growthRate: 0.78, baseScale: 1.0, swimSpeed: 0.48, tone: 'cyan',
+    rarity: 'Uncommon', hatchTime: 90,
     bodyScale: [0.36, 0.56, 0.2], bodyColor: 0xdde5ec, finColor: 0xf7f9fb, belly: 0xffffff,
     stripes: true,
     tail: 'single', tailScale: [0.8, 0.9], dorsal: [1.1, 1.75], anal: [1.05, 1.5],
@@ -75,7 +89,8 @@ export const SPECIES = {
   },
   neon: {
     id: 'neon', name: 'Neon Tetra', price: 5, adultValue: 9, space: 4,
-    temp: 'tropical', growthRate: 1.35, baseScale: 0.55, swimSpeed: 0.9, tone: 'sky',
+    temp: 'tropical', growthRate: 1.2, baseScale: 0.55, swimSpeed: 0.9, tone: 'sky',
+    rarity: 'Common', hatchTime: 60,
     bodyScale: [0.58, 0.28, 0.2], bodyColor: 0x24b6ff, finColor: 0xa9e9ff, belly: 0xffffff,
     neonStripe: true,
     tail: 'small', tailScale: [0.55, 0.55], dorsal: [0.36, 0.36], anal: [0.3, 0.3], pectScale: 0.45,
@@ -83,7 +98,8 @@ export const SPECIES = {
   },
   guppy: {
     id: 'guppy', name: 'Guppy', price: 7, adultValue: 13, space: 6,
-    temp: 'tropical', growthRate: 1.25, baseScale: 0.62, swimSpeed: 0.72, tone: 'pink',
+    temp: 'tropical', growthRate: 1.1, baseScale: 0.62, swimSpeed: 0.72, tone: 'pink',
+    rarity: 'Common', hatchTime: 60,
     bodyScale: [0.5, 0.3, 0.21], bodyColor: 0xffa62b, finColor: 0xff4fa3, tailOverlay: 0x2ad9e8,
     belly: 0xfff0c9, patches: [0x22d3ee, 0xff4fa3],
     tail: 'fan', tailScale: [0.95, 0.95], dorsal: [0.8, 0.85], anal: [0.8, 0.8],
@@ -91,12 +107,13 @@ export const SPECIES = {
   },
   arowana: {
     id: 'arowana', name: 'Silver Arowana', price: 180, adultValue: 380, space: 140,
-    temp: 'tropical', growthRate: 0.65, baseScale: 1.45, swimSpeed: 0.6, tone: 'sky',
+    temp: 'tropical', growthRate: 0.5, baseScale: 1.45, swimSpeed: 0.6, tone: 'sky',
+    rarity: 'Epic', hatchTime: 240,
     bodyScale: [0.7, 0.3, 0.22], bodyColor: 0xd4dfe6, finColor: 0xeaf6ff, belly: 0xffffff,
     patches: [0xffb04d, 0xff8a3d],
     tail: 'single', tailScale: [1.0, 0.85], dorsal: [0.9, 0.8], anal: [1.25, 0.85],
     pondOnly: true,
-    blurb: 'A giant centrepiece fish. Needs a pond and a heater.',
+    blurb: 'A giant centrepiece fish. Needs a pond and a heater. Slow to grow.',
   },
 };
 
@@ -119,8 +136,8 @@ export const GEAR = [
 ];
 
 export const FOODS = [
-  { id: 'basic', name: 'Goldfish Flakes', price: 8, units: 14, icon: 'food', tone: 'amber', effect: '+55 fullness, +5 growth', blurb: 'Everyday flakes. One tub feeds the whole tank 14 times.' },
-  { id: 'premium', name: 'Premium Pellets', price: 16, units: 18, icon: 'spark', tone: 'gold', effect: '+70 fullness, +9 growth', blurb: 'Rich pellets for faster growth. Used first when you feed.' },
+  { id: 'basic', name: 'Goldfish Flakes', price: 8, units: 14, icon: 'food', tone: 'amber', effect: '+55 fullness, +1.2 growth', blurb: 'Everyday flakes. One tub feeds the whole tank 14 times.' },
+  { id: 'premium', name: 'Premium Pellets', price: 16, units: 18, icon: 'spark', tone: 'gold', effect: '+70 fullness, +2 growth', blurb: 'Rich pellets for faster growth. Used first when you feed.' },
 ];
 
 export const STAGE_MULT = { fry: 0.35, juvenile: 0.6, adult: 1.0 };
@@ -143,6 +160,13 @@ export const NAMES = [
 
 export function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
 export function fmtMoney(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
+// Short clock text for hatch timers: 60 -> "1:00", 150 -> "2:30".
+export function fmtTime(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ':' + String(r).padStart(2, '0');
+}
 export function stageOf(growth) {
   if (growth < 25) return 'fry';
   if (growth < 70) return 'juvenile';

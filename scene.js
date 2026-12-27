@@ -38,10 +38,11 @@ let realism = 'high';
 let waterNormalTex = null, causticsMat = null;
 let dustPoints = null, dustData = [];
 let perfAcc = 0, perfFrames = 0, qualityScale = 1;
+let dirtLayers = [], dirtPoints = null, dirtSpecks = [], pondScumMat = null, pondScum = null;
 const REALISM = {
   low: { pixelRatio: 1, shadows: false, shadowSize: 512 },
-  medium: { pixelRatio: 1.5, shadows: true, shadowSize: 1024 },
-  high: { pixelRatio: 2, shadows: true, shadowSize: 2048 },
+  medium: { pixelRatio: 1.75, shadows: true, shadowSize: 2048 },
+  high: { pixelRatio: 2.5, shadows: true, shadowSize: 4096 },
 };
 
 const cam = { az: 0.38, el: 0.17, zoom: 1, azT: 0.38, elT: 0.17, zoomT: 1, target: new THREE.Vector3(0, 0.8, 0) };
@@ -82,6 +83,10 @@ function addCyl(parent, rt, rb, h, x, y, z, mat, opts = {}) {
   parent.add(m);
   return m;
 }
+function maxAniso() {
+  const cap = renderer && renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 1;
+  return Math.min(16, cap || 1);
+}
 function canvasTex(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -89,6 +94,7 @@ function canvasTex(size, draw) {
   draw(ctx, size);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = maxAniso();
   return t;
 }
 function std(color, opts = {}) {
@@ -115,7 +121,7 @@ export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.12;
   renderer.setClearColor(0x000000, 0);
 
   scene = new THREE.Scene();
@@ -208,7 +214,7 @@ function buildEnvironment() {
 
 // Seamless normal map made from crossing waves, so water catches the light.
 function makeWaterNormalMap() {
-  const size = 128;
+  const size = 256;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
@@ -244,12 +250,13 @@ function makeWaterNormalMap() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(2.4, 1.7);
+  t.anisotropy = maxAniso();
   return t;
 }
 
 // Bright bending light shapes that play over the sand.
 function makeCausticsTexture() {
-  const size = 256;
+  const size = 512;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
@@ -278,6 +285,7 @@ function makeCausticsTexture() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1.7, 1.7);
+  t.anisotropy = maxAniso();
   return t;
 }
 
@@ -336,6 +344,124 @@ function spawnRipple(x, z, size) {
   r.mesh.scale.setScalar(0.35);
   r.mesh.material.opacity = 0.32;
   r.mesh.visible = true;
+}
+
+/* Algae and waste: the tank looks dirty as water quality drops. */
+function makeAlgaeTexture() {
+  return canvasTex(512, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    for (let i = 0; i < 70; i++) {
+      const x = Math.random() * s, y = Math.random() * s;
+      const r = rand(24, 100);
+      const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+      const tone = Math.random();
+      const col = tone < 0.45 ? '78,128,58' : tone < 0.8 ? '110,124,52' : '92,86,48';
+      const a = rand(0.12, 0.42);
+      g.addColorStop(0, `rgba(${col},${a})`);
+      g.addColorStop(0.6, `rgba(${col},${a * 0.55})`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 1000; i++) {
+      const x = Math.random() * s;
+      const y = s * (0.3 + Math.pow(Math.random(), 0.6) * 0.7);
+      const r = rand(0.6, 2.8);
+      const col = Math.random() > 0.5 ? '96,134,62' : '122,104,54';
+      ctx.fillStyle = `rgba(${col},${rand(0.15, 0.5)})`;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
+    for (let i = 0; i < 44; i++) {
+      const x = Math.random() * s, y = s * rand(0.2, 0.82), h = rand(14, 52);
+      const g = ctx.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, 'rgba(104,132,60,0.26)');
+      g.addColorStop(1, 'rgba(104,132,60,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, rand(1.5, 4.5), h);
+    }
+  });
+}
+function makeGrimeTexture() {
+  return canvasTex(512, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * s, y = Math.random() * s, r = rand(20, 88);
+      const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+      const col = Math.random() > 0.4 ? '44,58,30' : '66,58,34';
+      g.addColorStop(0, `rgba(${col},${rand(0.18, 0.5)})`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 800; i++) {
+      ctx.fillStyle = `rgba(38,44,26,${rand(0.15, 0.5)})`;
+      ctx.beginPath(); ctx.arc(Math.random() * s, Math.random() * s, rand(0.6, 2.6), 0, TAU); ctx.fill();
+    }
+  });
+}
+function buildDirtFX() {
+  const algaeTex = makeAlgaeTexture();
+  const grimeTex = makeGrimeTexture();
+  const waterH = WATER - SAND + 0.02;
+  const midY = SAND + waterH / 2;
+  const addLayer = (geo, mat, x, y, z, rotX, rotY, order, max) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rotX) m.rotation.x = rotX;
+    if (rotY) m.rotation.y = rotY;
+    m.renderOrder = order;
+    m.visible = false;
+    tankGroup.add(m);
+    dirtLayers.push({ mesh: m, mat, max });
+    return m;
+  };
+  const algaeMat = () => {
+    const t = algaeTex.clone();
+    t.needsUpdate = true;
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  };
+  // Algae films on the inside of the glass
+  addLayer(new THREE.PlaneGeometry(W - 0.12, waterH), algaeMat(), 0, midY, D / 2 - 0.045, 0, 0, 7, 0.66);
+  addLayer(new THREE.PlaneGeometry(W - 0.12, waterH), algaeMat(), 0, midY, -D / 2 + 0.045, 0, 0, 1, 0.5);
+  addLayer(new THREE.PlaneGeometry(D - 0.12, waterH), algaeMat(), W / 2 - 0.045, midY, 0, 0, -Math.PI / 2, 6, 0.56);
+  addLayer(new THREE.PlaneGeometry(D - 0.12, waterH), algaeMat(), -W / 2 + 0.045, midY, 0, 0, Math.PI / 2, 6, 0.56);
+  // Grime patches on the sand
+  const grimeMat = new THREE.MeshBasicMaterial({ map: grimeTex, transparent: true, opacity: 0, depthWrite: false });
+  addLayer(new THREE.PlaneGeometry(W - 0.32, D - 0.32), grimeMat, 0, SAND + 0.024, 0, -Math.PI / 2, 0, 1, 0.76);
+
+  // Waste specks drifting in dirty water
+  const count = 130;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const d = {
+      x: rand(-3.7, 3.7), y: rand(SAND + 0.1, WATER - 0.15), z: rand(-1.9, 1.9),
+      sp: rand(0.004, 0.022), ph: rand(0, TAU), amp: rand(0.05, 0.22),
+    };
+    dirtSpecks.push(d);
+    positions[i * 3] = d.x;
+    positions[i * 3 + 1] = d.y;
+    positions[i * 3 + 2] = d.z;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const speckTex = canvasTex(32, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(150,134,86,0.95)');
+    g.addColorStop(0.5, 'rgba(120,110,70,0.45)');
+    g.addColorStop(1, 'rgba(120,110,70,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+  const mat = new THREE.PointsMaterial({
+    size: 0.075, map: speckTex, color: 0xc0b07c, transparent: true, opacity: 0,
+    depthWrite: false, sizeAttenuation: true,
+  });
+  dirtPoints = new THREE.Points(geo, mat);
+  dirtPoints.frustumCulled = false;
+  dirtPoints.renderOrder = 6;
+  dirtPoints.visible = false;
+  tankGroup.add(dirtPoints);
 }
 
 function buildSandFX() {
@@ -428,6 +554,7 @@ function buildSandFX() {
   dustPoints.frustumCulled = false;
   dustPoints.renderOrder = 6;
   tankGroup.add(dustPoints);
+  buildDirtFX();
 }
 
 /* ------------------------------------------------------------------ */
@@ -561,10 +688,10 @@ function buildRoomAndTank() {
   tankGroup.add(edges);
 
   // Sand
-  const sandTex = canvasTex(256, (ctx, s) => {
+  const sandTex = canvasTex(512, (ctx, s) => {
     ctx.fillStyle = '#d9b57d';
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 1900; i++) {
+    for (let i = 0; i < 7600; i++) {
       const x = Math.random() * s, y = Math.random() * s, r = Math.random() * 1.7 + 0.35;
       const light = Math.random() > 0.5;
       ctx.fillStyle = light ? `rgba(255,236,196,${Math.random() * 0.32})` : `rgba(105,76,44,${Math.random() * 0.26})`;
@@ -1112,6 +1239,15 @@ function buildPond() {
   water.position.y = WATER;
   water.renderOrder = 4;
   pondGroup.add(water);
+  // Algae scum that builds up on the pond when the water gets dirty
+  pondScumMat = new THREE.MeshBasicMaterial({ map: makeGrimeTexture(), transparent: true, opacity: 0, depthWrite: false });
+  const scum = new THREE.Mesh(new THREE.CircleGeometry(R - 0.06, 48), pondScumMat);
+  scum.rotation.x = -Math.PI / 2;
+  scum.position.y = WATER + 0.022;
+  scum.renderOrder = 5;
+  scum.visible = false;
+  pondScum = scum;
+  pondGroup.add(scum);
 
   // Ripple rings drifting on the water
   const rippleMat = new THREE.MeshBasicMaterial({ color: 0xcdf3ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
@@ -1358,13 +1494,13 @@ function buildFinGeometries() {
 
 // Subtle scale pattern that gives the wet fish body some texture.
 function makeScaleTexture() {
-  const s = 128;
+  const s = 256;
   const c = document.createElement('canvas');
   c.width = c.height = s;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, s, s);
-  const cols = 8, rows = 8, cw = s / cols, ch = s / rows;
+  const cols = 10, rows = 10, cw = s / cols, ch = s / rows;
   for (let r = 0; r < rows; r++) {
     for (let col = 0; col < cols; col++) {
       const ox = (r % 2) * cw * 0.5;
@@ -1373,12 +1509,12 @@ function makeScaleTexture() {
         ctx.beginPath();
         ctx.arc(x + dx + cw / 2, y + ch * 0.15, cw * 0.62, 0.12 * Math.PI, 0.88 * Math.PI);
         ctx.strokeStyle = 'rgba(220,230,240,0.8)';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 4.2;
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(x + dx + cw / 2, y + ch * 0.15 + 3, cw * 0.62, 0.16 * Math.PI, 0.84 * Math.PI);
+        ctx.arc(x + dx + cw / 2, y + ch * 0.15 + 5, cw * 0.62, 0.16 * Math.PI, 0.84 * Math.PI);
         ctx.strokeStyle = 'rgba(35,40,50,0.55)';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3.4;
         ctx.stroke();
       }
     }
@@ -1386,12 +1522,13 @@ function makeScaleTexture() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(4, 2.4);
+  t.anisotropy = maxAniso();
   return t;
 }
 
 // Round goldfish body: full at the front, slim at the tail root.
 function makeFishBodyGeometry(bx, by, bz) {
-  const geo = new THREE.SphereGeometry(1, 28, 20);
+  const geo = new THREE.SphereGeometry(1, 44, 30);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -1419,16 +1556,19 @@ function createFishModel(fish) {
   const bodyColor = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.025, 0.06 + (v - 0.5) * 0.05, -0.035 + (v - 0.5) * 0.05);
   const finColor = new THREE.Color(sp.finColor).offsetHSL((v - 0.5) * 0.03, 0.08, -0.06 + (v - 0.5) * 0.04);
   if (!fishScaleTex) fishScaleTex = makeScaleTexture();
-  const bodyMat = std(bodyColor, { rough: 0.3, metal: 0.14 });
+  const bodyMat = std(bodyColor, { rough: 0.26, metal: 0.16 });
   bodyMat.bumpMap = fishScaleTex;
-  bodyMat.bumpScale = 0.022;
-  const bellyMat = std(sp.belly, { rough: 0.36, metal: 0.06 });
+  bodyMat.bumpScale = 0.03;
+  bodyMat.envMapIntensity = 1.35;
+  const bellyMat = std(sp.belly, { rough: 0.34, metal: 0.06 });
+  bellyMat.envMapIntensity = 1.15;
   const finMat = new THREE.MeshStandardMaterial({
-    color: finColor, roughness: 0.46, metalness: 0.05, side: THREE.DoubleSide, transparent: true, opacity: 0.93,
+    color: finColor, roughness: 0.44, metalness: 0.06, side: THREE.DoubleSide, transparent: true, opacity: 0.93,
+    envMapIntensity: 1.2,
   });
   const finMat2 = new THREE.MeshStandardMaterial({
-    color: finColor.clone().offsetHSL(0, -0.04, 0.1), roughness: 0.46, metalness: 0.05,
-    side: THREE.DoubleSide, transparent: true, opacity: 0.9,
+    color: finColor.clone().offsetHSL(0, -0.04, 0.1), roughness: 0.44, metalness: 0.06,
+    side: THREE.DoubleSide, transparent: true, opacity: 0.9, envMapIntensity: 1.2,
   });
 
   // Body + belly
@@ -2190,6 +2330,31 @@ function updateVisuals(dt, t) {
   if (pondWaterMat) {
     pondWaterMat.color.copy(C_POND_CLEAN).lerp(C_POND_DIRTY, dirty * 0.92);
     pondWaterMat.opacity = 0.64 + dirty * 0.16;
+  }
+  // Algae films, sand grime and waste specks grow with dirt
+  for (const l of dirtLayers) {
+    const o = clamp(dirty * l.max, 0, 1);
+    l.mesh.visible = o > 0.01;
+    l.mat.opacity = o;
+  }
+  if (pondScum && pondScumMat) {
+    pondScum.visible = dirty > 0.02;
+    pondScumMat.opacity = clamp(dirty * 0.62, 0, 1);
+  }
+  if (dirtPoints) {
+    const vis = dirty > 0.02;
+    dirtPoints.visible = vis;
+    dirtPoints.material.opacity = clamp(dirty * 0.85, 0, 1);
+    if (vis) {
+      const pos = dirtPoints.geometry.attributes.position;
+      const lo = SAND + 0.1, span = WATER - 0.2 - lo;
+      for (let i = 0; i < dirtSpecks.length; i++) {
+        const d = dirtSpecks[i];
+        const y = lo + (((d.y - lo - t * d.sp) % span) + span) % span;
+        pos.setXYZ(i, d.x + Math.sin(t * 0.3 + d.ph) * d.amp, y, d.z + Math.cos(t * 0.24 + d.ph * 1.3) * d.amp * 0.8);
+      }
+      pos.needsUpdate = true;
+    }
   }
   // Pond: floating lily pads and slow ripples
   for (const p of pondPads) {
