@@ -1,12 +1,14 @@
 // AquaHaven game logic and UI.
 import {
-  initScene, addFish, removeFish, clearFish, setTankScale, setTankKind, setGear, setWaterQuality,
+  initScene, addFish, removeFish, clearFish, setTankScale, setTankKind, setTankShape, setGear, setWaterQuality,
   setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera, setRoomHomes, setRealism,
+  focusHome, clearFocus,
 } from './scene.js';
 import {
   SPECIES, SPECIES_ORDER, TANKS, GEAR, FOODS, GOALS, NAMES, MAX_TANKS, BASE_HOMES, SPACE_PRICES, START_CASH,
   GROW_PER_SEC, GROW_STAGE_MULT, FULL_DECAY, FEED_COOLDOWN, FEED_FULL_LIMIT, FEED_GROWTH, BREED_COOLDOWN,
   BREED_WATER, GROW_WATER, GROW_FULL, BREED_FULL, MIN_RESTOCK_CASH, CLEAN_COOLDOWN, CLEAN_GAIN, RARITY_CLASS,
+  OFFLINE_CAP, OFFLINE_GROW_MULT, OFFLINE_WATER_MULT,
   clamp, fmtMoney, fmtTime, stageOf, sellValue, STAGE_NAME,
 } from './data.js';
 import { unlockMusic, toggleMusic, setMusic, musicWanted, musicVolume, setVolume, onMusicChange } from './audio.js';
@@ -171,6 +173,7 @@ function newGameState() {
     spaceBought: 0,
     introSeen: false,
     goalsCelebrated: false,
+    lastSeen: Date.now(),
   };
 }
 
@@ -238,6 +241,8 @@ function loadState() {
       introSeen: !!s.introSeen,
       goalsCelebrated: !!s.goalsCelebrated,
       spaceBought: clamp(Math.floor(Number(s.spaceBought) || 0), 0, SPACE_PRICES.length),
+      // When you were last in the game. Fish keep growing while you are away.
+      lastSeen: Math.min(Date.now(), Math.max(0, Number(s.lastSeen) || Date.now())),
     };
     const saveLimit = Math.max(MAX_TANKS, BASE_HOMES + st.spaceBought);
 
@@ -273,7 +278,16 @@ function loadState() {
   }
 }
 function saveState() {
+  if (state) state.lastSeen = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (err) { /* storage can be unavailable */ }
+}
+// Short text for time away: 45 s, 12 min, 2 h 05 min.
+function fmtAway(sec) {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return s + ' s';
+  if (s < 3600) return Math.floor(s / 60) + ' min';
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h + ' h' + (m ? ' ' + m + ' min' : '');
 }
 
 /* ------------------------------------------------------------------ */
@@ -473,7 +487,7 @@ function renderTanksTab() {
     const inUse = state.currentTankId === t.id;
     const kindIcon = def.kind === 'pond' ? 'pond' : 'tank';
     return `<article class="item ${inUse ? 'is-active' : ''}">
-      <div class="item-icon ${def.kind === 'pond' ? 'tone-cyan' : 'tone-teal'}">${icon(kindIcon)}</div>
+      ${itemPic(SHOP_PIC.tank(t.type), def.name)}
       <div class="item-main">
         <div class="item-title"><h3>${t.name}</h3>${inUse ? '<span class="tag cold">Viewing</span>' : ''}</div>
         <p class="item-desc">${def.blurb}</p>
@@ -682,7 +696,7 @@ function renderMyFishTab() {
     <button class="btn btn-teal btn-sm" type="button" data-action="clean-tank" ${cleanCd > 0 ? 'disabled' : ''}>${cleanCd > 0 ? 'Cleaning ' + cleanCd + 's' : 'Clean tank'}</button>
   </div>`;
 
-  const tip = `<div class="tip-row">${icon('info')}<span>Fish grow when water quality is ${GROW_WATER}%+ and Fed is ${GROW_FULL}%+. Fry grow fast. Adults grow slowly and are the only fish that can breed. Breed when water is ${BREED_WATER}%+, the pair is well fed, and there is room for 2 eggs at adult size. Eggs hatch in 1 minute. Rare fish take longer. Food, water, and eggs work in all your homes at the same time.</span></div>`;
+  const tip = `<div class="tip-row">${icon('info')}<span>Fish grow when water quality is ${GROW_WATER}%+ and Fed is ${GROW_FULL}%+. Fry grow fast. Adults grow slowly and are the only fish that can breed. Breed when water is ${BREED_WATER}%+, the pair is well fed, and there is room for 2 eggs at adult size. Eggs hatch in 1 minute. Rare fish take longer. Food, water, and eggs work in all your homes at the same time. Fish also keep growing and eggs keep hatching while the game is closed.</span></div>`;
 
   return heading('My fish', `Feed adults, breed pairs, and sell fish in ${t.name}.`, `${t.fish.length}/${def.maxFish}`)
     + summary + care + banner + (t.fish.length ? groups : empty) + tip;
@@ -1030,11 +1044,12 @@ function finishBreeding(tank, id) {
     const baby = makeFish(b.species, { growth: 8, fullness: 80 });
     baby._runtimeStage = stageOf(baby.growth);
     tank.fish.push(baby);
-    if (isCur && sceneReady) addFish(baby, { spawn: true, nearEggs: true });
+    if (isCur && sceneReady && !offlineSim) addFish(baby, { spawn: true, nearEggs: true });
     names.push(baby.name);
   }
   tank.breedCooldowns[b.species] = BREED_COOLDOWN;
   state.stats.bred += names.length;
+  if (offlineSim) return; // Quiet hatches while you are away; a summary shows when you return.
   if (isCur && sceneReady) syncEggs();
   if (names.length) showToast(`${names.join(' and ')} — ${names.length} new ${sp.name} fry hatched in ${tank.name}!`, 'good');
   else showToast(`${tank.name} is full, so the fry could not stay. Sell some fish first.`, 'warn');
@@ -1098,6 +1113,7 @@ function applyTankVisuals() {
   if (!sceneReady) return;
   setTankScale(def.scale[0], def.scale[1]);
   setTankKind(def.kind || 'tank');
+  setTankShape(def.shape || 'rimless');
 }
 function applyGearVisuals() {
   if (sceneReady) setGear(cur().gear);
@@ -1132,6 +1148,7 @@ function syncRoomHomes() {
     .map((t) => ({
       id: t.id,
       kind: tankDefOf(t).kind,
+      shape: tankDefOf(t).shape,
       water: t.water,
       fishColors: t.fish.slice(0, 4).map((f) => TONE_HEX[SPECIES[f.species].tone] || 0xffb16a),
     }));
@@ -1142,9 +1159,12 @@ function syncRoomHomes() {
 /* Simulation                                                          */
 /* ------------------------------------------------------------------ */
 // Every home runs at the same time: fish grow, water changes, and fry hatch
-// even while you look at another tank or pond.
-function simulate(dt) {
+// even while you look at another tank or pond, and while the game is closed.
+let offlineSim = false;
+function simulate(dt, offline = false) {
   let panelDirty = false;
+  const waterMult = offline ? OFFLINE_WATER_MULT : 1;   // water gets dirty slower when you are away
+  const growMult = offline ? OFFLINE_GROW_MULT : 1;     // fish grow slower when you are away
   for (const tank of state.tanks) {
     const def = tankDefOf(tank);
     const isCur = tank.id === state.currentTankId;
@@ -1152,10 +1172,11 @@ function simulate(dt) {
     // Water quality (ponds settle a little slower)
     const cap = def.capacity;
     const load = (0.035 + 0.018 * tank.fish.length) * (def.kind === 'pond' ? 0.7 : 1);
-    let delta = -load * (tank.gear.filter ? 0.32 : 1) * Math.sqrt(60 / cap);
-    if (tank.gear.airpump) delta += tank.water < 50 ? 0.55 : 0.16;
-    if (tank.gear.filter && tank.water < 55) delta += 0.10;
-    tank.water = clamp(tank.water + delta * dt, 0, 100);
+    let delta = -load * (tank.gear.filter ? 0.32 : 1) * Math.sqrt(60 / cap) * waterMult;
+    if (tank.gear.airpump) delta += (tank.water < 50 ? 0.55 : 0.16) * waterMult;
+    if (tank.gear.filter && tank.water < 55) delta += 0.10 * waterMult;
+    // While you are away the water gets dirty, but it never drains a tank completely.
+    tank.water = clamp(tank.water + delta * dt, offline ? 22 : 0, 100);
 
     // Cooldowns
     if (tank.feedCooldown > 0) tank.feedCooldown = Math.max(0, tank.feedCooldown - dt);
@@ -1168,11 +1189,12 @@ function simulate(dt) {
     // Fish
     const matured = [];
     for (const f of tank.fish) {
-      f.fullness = Math.max(0, f.fullness - FULL_DECAY * dt);
-      if (tank.water >= GROW_WATER && f.fullness >= GROW_FULL && f.growth < 100) {
+      if (!offline) f.fullness = Math.max(0, f.fullness - FULL_DECAY * dt);
+      // Away from the game, fish nibble on the tank and still grow while the water is clean enough.
+      if (tank.water >= GROW_WATER && f.growth < 100 && (offline || f.fullness >= GROW_FULL)) {
         const sp = SPECIES[f.species];
         const slow = GROW_STAGE_MULT[stageOf(f.growth)] || 1;
-        f.growth = Math.min(100, f.growth + dt * GROW_PER_SEC * sp.growthRate * slow * (tank.gear.light ? 1.25 : 1));
+        f.growth = Math.min(100, f.growth + dt * GROW_PER_SEC * sp.growthRate * slow * (tank.gear.light ? 1.25 : 1) * growMult);
       }
       const nowStage = stageOf(f.growth);
       if (nowStage !== f._runtimeStage) {
@@ -1189,15 +1211,17 @@ function simulate(dt) {
     }
     for (const id of due) finishBreeding(tank, id);
 
-    for (const f of matured) {
-      if (stageOf(f.growth) === 'adult') {
-        const where = isCur ? '' : ` (${tank.name})`;
-        showToast(`${f.name} is now an adult${where}! Worth ${fmtMoney(SPECIES[f.species].adultValue)} at market.`, 'good');
+    if (!offline) {
+      for (const f of matured) {
+        if (stageOf(f.growth) === 'adult') {
+          const where = isCur ? '' : ` (${tank.name})`;
+          showToast(`${f.name} is now an adult${where}! Worth ${fmtMoney(SPECIES[f.species].adultValue)} at market.`, 'good');
+        }
       }
     }
     if (matured.length || due.length) panelDirty = true;
   }
-  if (panelDirty) {
+  if (panelDirty && !offline) {
     // Shop buttons depend on space, fish count and cash; keep them in sync after births.
     if (activeTab === 'myfish' || activeTab === 'fish' || activeTab === 'tanks') renderPanel(true);
     renderTankStrip();
@@ -1229,6 +1253,51 @@ function onFrame(dt) {
 /* ------------------------------------------------------------------ */
 /* Lifecycle & events                                                  */
 /* ------------------------------------------------------------------ */
+/* Catch up on the time you were away: fish keep growing and eggs keep cooking
+   while the game is closed. Time away is capped at OFFLINE_CAP. */
+let pendingWelcome = null;
+function applyOfflineProgress(deferToast = false) {
+  const now = Date.now();
+  const last = Number(state.lastSeen);
+  if (!Number.isFinite(last)) { state.lastSeen = now; return false; }
+  const rawSec = (now - last) / 1000;
+  if (rawSec < 30) { state.lastSeen = now; return false; }
+  const away = Math.min(rawSec, OFFLINE_CAP);
+  const hatchedBefore = state.stats.bred;
+  const growthBefore = new Map();
+  for (const tk of state.tanks) for (const f of tk.fish) growthBefore.set(f.id, f.growth);
+  offlineSim = true;
+  let t = 0;
+  while (t < away) {
+    const dt = Math.min(10, away - t);
+    simulate(dt, true);
+    t += dt;
+  }
+  offlineSim = false;
+  state.lastSeen = now;
+  let grew = 0;
+  for (const tk of state.tanks) {
+    for (const f of tk.fish) {
+      const before = growthBefore.get(f.id);
+      if (before !== undefined && f.growth - before >= 1) grew++;
+    }
+  }
+  const hatched = Math.max(0, state.stats.bred - hatchedBefore);
+  const awayText = fmtAway(away);
+  const parts = [];
+  if (hatched) parts.push(`${hatched} egg${hatched === 1 ? '' : 's'} hatched`);
+  if (grew) parts.push(`${grew} fish grew`);
+  const msg = parts.length
+    ? `Welcome back! You were away ${awayText}. ${parts.join(' and ')}.`
+    : `Welcome back! You were away ${awayText}. Your fish are fine.`;
+  const tone = parts.length ? 'good' : 'info';
+  // On the first load the loading screen is still up, so hold the note until it fades.
+  if (deferToast) pendingWelcome = { msg, tone };
+  else showToast(msg, tone);
+  saveState();
+  return true;
+}
+
 function beginState() {
   for (const tank of state.tanks) {
     for (const f of tank.fish) f._runtimeStage = stageOf(f.growth);
@@ -1292,6 +1361,11 @@ function finishLoader() {
     setTimeout(() => {
       loader.classList.add('is-done');
       setTimeout(() => { loader.hidden = true; }, 1100);
+      if (pendingWelcome) {
+        const w = pendingWelcome;
+        pendingWelcome = null;
+        setTimeout(() => showToast(w.msg, w.tone), 600);
+      }
     }, wait);
   }));
 }
@@ -1366,6 +1440,7 @@ function openHomePopover(id, x, y) {
 function closeHomePopover() {
   popTankId = null;
   if (els.homePop) els.homePop.hidden = true;
+  if (sceneReady) clearFocus();
 }
 function onHomeClick(hit, x, y) {
   if (!hit) return;
@@ -1375,6 +1450,8 @@ function onHomeClick(hit, x, y) {
     showToast('Pick a tank or pond to add it to your room.', 'info');
     return;
   }
+  // Clicking a tank only zooms the view to it. It keeps its own shape and fish.
+  if (sceneReady) focusHome(hit.id);
   openHomePopover(hit.id, x, y);
 }
 
@@ -1585,10 +1662,12 @@ function bindUI() {
     else if (selectedFishId) deselectFish();
   });
 
-  // Persistence on leave
+  // Persistence on leave. On return, catch up on the time away.
   window.addEventListener('beforeunload', saveState);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveState();
+    if (document.hidden) { saveState(); return; }
+    if (!state || offlineSim) return;
+    if (applyOfflineProgress()) beginState();
   });
 
   // Fonts change layout slightly; recalculate the camera framing once ready.
@@ -1617,6 +1696,7 @@ function boot() {
   const loaded = loadState();
   state = loaded || newGameState();
   activeTab = state.introSeen ? 'fish' : 'food';
+  applyOfflineProgress(true);
   beginState();
   closeSheet();
   if (!state.introSeen) {
