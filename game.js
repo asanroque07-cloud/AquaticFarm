@@ -66,7 +66,8 @@ function cacheEls() {
     'goalsList', 'toasts', 'panelShell', 'tabs', 'panelBody', 'introModal', 'introStartBtn', 'winModal', 'winStats',
     'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'tankStrip',
     'homePop', 'homePopClose', 'homePopIco', 'homePopKind', 'homePopName', 'homePopMeta',
-    'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank', 'shopBtn', 'sheetHandle',
+    'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank', 'homeFocusBar', 'homeFocusName',
+    'homeFocusEdit', 'homeFocusBack', 'shopBtn', 'sheetHandle',
     'settingsBtn', 'settingsModal', 'settingsClose', 'settingsDoneBtn', 'realismOptions', 'realismNote',
     'soundToggle', 'soundState', 'volumeRange', 'volumeValue',
   ].forEach((id) => { els[id] = $(id); });
@@ -912,7 +913,7 @@ function buySpace() {
 
 function switchTank(id) {
   if (!state.tanks.some((t) => t.id === id) || state.currentTankId === id) return;
-  closeHomePopover();
+  clearHomeFocus();
   state.currentTankId = id;
   const t = cur();
   showCurrentTank();
@@ -1111,7 +1112,7 @@ function handleGoal(goalId) {
 function applyTankVisuals() {
   const def = tankDef();
   if (!sceneReady) return;
-  setTankScale(def.scale[0], def.scale[1]);
+  setTankScale(def.scale[0], def.scale[1], def.scale[2]);
   setTankKind(def.kind || 'tank');
   setTankShape(def.shape || 'rimless');
 }
@@ -1124,6 +1125,7 @@ function syncEggs() {
 /* Put the current home on screen: its fish, tank or pond, gear, and water. */
 function showCurrentTank() {
   const t = cur();
+  clearHomeFocus();
   selectedFishId = null;
   if (sceneReady) { setSelectedFish(null); clearFish(); }
   for (const f of t.fish) {
@@ -1149,6 +1151,7 @@ function syncRoomHomes() {
       id: t.id,
       kind: tankDefOf(t).kind,
       shape: tankDefOf(t).shape,
+      size: tankDefOf(t).scale[0],
       water: t.water,
       fishColors: t.fish.slice(0, 4).map((f) => TONE_HEX[SPECIES[f.species].tone] || 0xffb16a),
     }));
@@ -1382,7 +1385,10 @@ function showFatal(err) {
 
 function onFishClick(id) {
   if (id) selectFish(id);
-  else deselectFish();
+  else {
+    deselectFish();
+    if (focusedHomeId) clearHomeFocus();
+  }
 }
 
 /* Strip of owned tanks and ponds at the top left. */
@@ -1398,8 +1404,9 @@ function renderTankStrip() {
   els.tankStrip.innerHTML = chips + add;
 }
 
-/* Home action card: shows when you click a tank or pond in the room */
+/* Home action card: opened from the Edit tank button, not from clicking a tank */
 let popTankId = null;
+let focusedHomeId = null;
 function homeTank() { return popTankId ? state.tanks.find((t) => t.id === popTankId) : null; }
 function fillHomePopover() {
   const t = homeTank();
@@ -1413,7 +1420,7 @@ function fillHomePopover() {
   const feedLine = st.ok ? 'Ready to feed' : st.label === 'Fish are full' ? 'Fish are full' : st.sub || st.label;
   setText(els.homePopMeta, `${t.fish.length} / ${def.maxFish} fish · Water ${Math.round(t.water)}% · ${feedLine}`);
   els.homePopFeed.title = st.ok ? '' : (st.reason || st.sub || st.label);
-  els.homePopView.textContent = 'View fish';
+  els.homePopView.textContent = 'Edit tank';
 }
 function refreshHomePopover() {
   if (els.homePop && !els.homePop.hidden) fillHomePopover();
@@ -1440,19 +1447,33 @@ function openHomePopover(id, x, y) {
 function closeHomePopover() {
   popTankId = null;
   if (els.homePop) els.homePop.hidden = true;
+}
+/* Clicking a tank or pond in the room only zooms to it. The focus bar lets you edit it. */
+function showHomeFocus(id) {
+  const t = state.tanks.find((tk) => tk.id === id);
+  if (!t) return;
+  focusedHomeId = id;
+  if (sceneReady) focusHome(id);
+  if (els.homeFocusName) setText(els.homeFocusName, t.name);
+  if (els.homeFocusBar) els.homeFocusBar.hidden = false;
+}
+function clearHomeFocus() {
+  focusedHomeId = null;
+  closeHomePopover();
+  if (els.homeFocusBar) els.homeFocusBar.hidden = true;
   if (sceneReady) clearFocus();
 }
-function onHomeClick(hit, x, y) {
+function onHomeClick(hit) {
   if (!hit) return;
-  closeHomePopover();
   if (hit.add) {
+    clearHomeFocus();
     setActiveTab('tanks');
     showToast('Pick a tank or pond to add it to your room.', 'info');
     return;
   }
-  // Clicking a tank only zooms the view to it. It keeps its own shape and fish.
-  if (sceneReady) focusHome(hit.id);
-  openHomePopover(hit.id, x, y);
+  // Clicking a tank or pond only zooms the view to it. It does not switch, edit, or add fish.
+  if (focusedHomeId !== hit.id) closeHomePopover();
+  showHomeFocus(hit.id);
 }
 
 /* Settings modal: realism and sound */
@@ -1572,6 +1593,16 @@ function bindUI() {
     window.addEventListener('resize', closeHomePopover);
   }
 
+  // Focus bar: shown after you click a tank or pond on the shelf. Edit is a separate step.
+  if (els.homeFocusBar) {
+    els.homeFocusBack.addEventListener('click', clearHomeFocus);
+    els.homeFocusEdit.addEventListener('click', () => {
+      if (!focusedHomeId) return;
+      const r = els.homeFocusBar.getBoundingClientRect();
+      openHomePopover(focusedHomeId, r.left + r.width / 2, r.top);
+    });
+  }
+
   // Tank strip: switch home, or open the Tanks tab to buy another home
   if (els.tankStrip) {
     els.tankStrip.addEventListener('click', (e) => {
@@ -1655,6 +1686,7 @@ function bindUI() {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (els.homePop && !els.homePop.hidden) closeHomePopover();
+    else if (els.homeFocusBar && !els.homeFocusBar.hidden) clearHomeFocus();
     else if (els.settingsModal && !els.settingsModal.hidden) closeSettings();
     else if (!els.confirmModal.hidden) closeModal(els.confirmModal);
     else if (els.goalsCard.classList.contains('show')) closeGoalsCard();
