@@ -5,7 +5,10 @@ import { SPECIES, stageScale, clamp } from './data.js';
 const W = 8.4, H = 4.3, D = 4.4;      // tank glass size
 const SAND = 0.42;                     // sand top (tank local Y)
 const WATER = 3.5;                     // water surface (tank local Y)
-const ROOT_Y = -0.55;                  // tank group height in the room
+const ROOT_Y = -0.55;                  // tank group height in the room at scale 1
+const FLOOR_Y = -3.35;                 // room floor height
+const TANK_FLOOR_LOCAL = 2.8;          // bottom of the cabinet or pond base in tank space
+const FISH_VIS = 1.5;                  // draw fish 1.5x bigger so they are easy to see
 const TAU = Math.PI * 2;
 
 let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
@@ -17,6 +20,7 @@ let frameGroup = null, frameMatRef = null;
 let cabGroups = {}, hoodCanopy = null, hoodMatRef = null, lampBar = null;
 let pondReeds = null;
 let camFocus = null;
+let rackShift = 0;
 const homeSlots = new Map();
 // Shelf rack in the room that shows the other homes (tanks and ponds)
 const RACK = { cols: [6.75, 8.65, 10.55], rows: [-2.9, -0.35, 2.2], z: -2.6, w: 1.7, h: 2.0, d: 1.0 };
@@ -645,7 +649,6 @@ function buildCabinet(kind) {
 }
 
 function buildRoomAndTank() {
-  const FLOOR_Y = -3.35;
   tankRoot = new THREE.Group();
   tankRoot.position.y = ROOT_Y;
   scene.add(tankRoot);
@@ -1104,6 +1107,9 @@ function buildMiniHome(home, x, y, z, parent) {
   g.position.set(x, y, z);
   parent.add(g);
   const w = RACK.w, h = RACK.h, d = RACK.d;
+  // A bigger home shows a bigger model on the shelf, like its real size.
+  const sizeScale = clamp(0.88 + 0.062 * (Number(home.size) || 1), 0.94, 1.05);
+  g.scale.setScalar(sizeScale);
   const hit = new THREE.Mesh(
     new THREE.BoxGeometry(w + 0.34, h + 0.34, d + 0.45),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
@@ -1112,7 +1118,7 @@ function buildMiniHome(home, x, y, z, parent) {
   hit.userData.homeId = home.id;
   g.add(hit);
   homeHits.push(hit);
-  homeSlots.set(home.id, new THREE.Vector3(x, y + h * 0.48, z));
+  homeSlots.set(home.id, new THREE.Vector3(x, y + h * 0.48 * sizeScale, z));
 
   const shape = home.shape || (home.kind === 'pond' ? 'pond' : 'hood');
   const dirty = clamp((70 - (Number(home.water) || 100)) / 55, 0, 1);
@@ -1917,13 +1923,16 @@ function createFishModel(fish) {
 /* ------------------------------------------------------------------ */
 function getBounds() {
   const sx = tankRoot ? tankRoot.scale.x : 1;
+  const sy = tankRoot ? tankRoot.scale.y : 1;
   const sz = tankRoot ? tankRoot.scale.z : 1;
+  const base = tankRoot ? tankRoot.position.y : ROOT_Y;
   if (tankKind === 'pond') {
-    // Round swimming zone inside the pond rim
-    const rx = 3.9 * 0.82 * sx, rz = 3.9 * 0.82 * sz;
-    return { pond: true, rx, rz, x: rx, zMin: -rz, zMax: rz, yMin: 1.0, yMax: 3.2 };
+    // Round swimming zone inside the pond rim. Fish stay near the top so you can see them.
+    const rx = 3.9 * 0.74 * sx, rz = 3.9 * 0.74 * sz;
+    const surface = base + WATER * sy;
+    return { pond: true, rx, rz, x: rx, zMin: -rz, zMax: rz, yMin: surface - 1.95, yMax: surface - 0.06 };
   }
-  return { x: 3.05 * sx, zMin: -0.92 * sz, zMax: 1.32 * sz, yMin: 0.95, yMax: 2.95 };
+  return { x: 2.85 * sx, zMin: -0.78 * sz, zMax: 1.18 * sz, yMin: base + 1.35 * sy, yMax: base + 3.3 * sy };
 }
 // Random point in the swimming zone, scaled by margin (0..1).
 function randomXZ(b, margin) {
@@ -1976,7 +1985,7 @@ export function addFish(fish, opts = {}) {
   rt.root.position.copy(rt.pos);
   rt.root.rotation.order = 'YXZ';
   const intro = opts.spawn ? 0 : 1;
-  rt.root.scale.setScalar(SPECIES[fish.species].baseScale * stageScale(fish.growth) * intro);
+  rt.root.scale.setScalar(SPECIES[fish.species].baseScale * stageScale(fish.growth) * intro * FISH_VIS);
   fishRt.set(fish.id, rt);
 }
 export function removeFish(id) {
@@ -2082,7 +2091,7 @@ function updateFish(rt, dt, t) {
   const intro = s0 >= 1 ? 1 : 1 + 2.70158 * Math.pow(s0 - 1, 3) + 1.70158 * Math.pow(s0 - 1, 2);
   rt.root.position.copy(rt.pos);
   rt.root.rotation.set(0, rt.yaw, rt.pitch, 'YXZ');
-  rt.root.scale.setScalar(sp.baseScale * stageScale(fish.growth) * intro);
+  rt.root.scale.setScalar(sp.baseScale * stageScale(fish.growth) * intro * FISH_VIS);
 }
 
 export function exciteFish(seconds) {
@@ -2138,7 +2147,7 @@ function buildFoodPoints() {
 export function spawnFoodParticles() {
   if (!tankRoot) return;
   const sx = tankRoot.scale.x, sz = tankRoot.scale.z;
-  const surfaceY = ROOT_Y + WATER;
+  const surfaceY = tankRoot.position.y + WATER * tankRoot.scale.y;
   for (let i = 0; i < 18; i++) {
     const lx = rand(-2.1, 2.1), lz = rand(-0.9, 0.9);
     foodParticles.push({
@@ -2153,13 +2162,15 @@ export function spawnFoodParticles() {
 
 function updateFood(dt) {
   if (!foodPoints) return;
+  const tas = tankRoot ? tankRoot.scale.y : 1;
+  const sinkFloor = (tankRoot ? tankRoot.position.y : ROOT_Y) + (SAND + 0.12) * tas;
   for (let i = foodParticles.length - 1; i >= 0; i--) {
     const p = foodParticles[i];
     p.age += dt;
     p.y += p.vy * dt;
     p.x += (p.vx + Math.sin(p.age * 3 + p.phase) * 0.05) * dt;
     p.z += p.vz * dt;
-    if (p.age > p.life || p.y < ROOT_Y + 0.62) foodParticles.splice(i, 1);
+    if (p.age > p.life || p.y < sinkFloor) foodParticles.splice(i, 1);
   }
   const pos = foodPoints.geometry.attributes.position;
   const n = Math.min(foodParticles.length, 48);
@@ -2174,9 +2185,22 @@ function updateFood(dt) {
 /* ------------------------------------------------------------------ */
 /* Public visual setters                                               */
 /* ------------------------------------------------------------------ */
-export function setTankScale(sx, sz) {
+export function setTankScale(sx, sy, sz) {
   if (!tankRoot) return;
-  tankRoot.scale.set(sx, 1, sz);
+  const sxv = sx || 1;
+  const syv = sy || 1;
+  const szv = sz || sxv;
+  tankRoot.scale.set(sxv, syv, szv);
+  // Keep the cabinet or pond base on the room floor as the home grows.
+  tankRoot.position.y = FLOOR_Y + TANK_FLOOR_LOCAL * syv;
+  // Shadows cover the whole home, even a big pond.
+  if (keyLight && keyLight.shadow) {
+    const m = Math.max(12, 5.4 * Math.max(sxv, szv) + 3);
+    const c = keyLight.shadow.camera;
+    c.left = -m; c.right = m; c.top = m; c.bottom = -m;
+    c.updateProjectionMatrix();
+  }
+  updateRackShift();
   applyCamera();
 }
 export function setTankKind(kind) {
@@ -2184,6 +2208,15 @@ export function setTankKind(kind) {
   if (tankGroup) tankGroup.visible = tankKind === 'tank';
   if (pondGroup) pondGroup.visible = tankKind === 'pond';
   if (highlightRing) highlightRing.visible = false;
+  updateRackShift();
+}
+// Move the shelf right when the main home is wide, so the homes never overlap.
+function updateRackShift() {
+  if (!rackGroup) return;
+  const sx = tankRoot ? tankRoot.scale.x : 1;
+  const heroHalf = (tankKind === 'pond' ? 4.7 : 4.75) * sx;
+  rackShift = Math.max(0, heroHalf + 1.1 - 5.6);
+  rackGroup.position.x = rackShift;
 }
 /* Each home keeps the shape from its shop picture: rimless, hood, cabinet, corner, pond, lily. */
 export function setTankShape(shape) {
@@ -2210,7 +2243,7 @@ export function setTankShape(shape) {
 export function focusHome(id) {
   const p = homeSlots.get(id);
   if (!p) { clearFocus(); return false; }
-  camFocus = p.clone();
+  camFocus = new THREE.Vector3(p.x + rackShift, p.y, p.z);
   cam.zoom = 1.15;
   cam.zoomT = 0.8;
   applyCamera();
@@ -2276,43 +2309,55 @@ function applyCamera() {
     return;
   }
   const sx = currentScale();
+  const sy = tankRoot ? tankRoot.scale.y : 1;
   const f = 0.9 + 0.1 * sx;
   const base = 15.6 * f;
+  const tanH = Math.tan(THREE.MathUtils.degToRad(18));
+  const rootY = tankRoot ? tankRoot.position.y : ROOT_Y;
+  // World-space top and bottom of the whole home, so big tanks and ponds fit the screen.
+  const topLocal = pond ? (tankShape === 'pond' ? 4.5 : 3.9) : H + (tankShape === 'rimless' ? 0.45 : 0.62);
+  const tankTop = rootY + sy * topLocal;
+  const tankBase = FLOOR_Y;
+  const halfH = ((tankTop - tankBase) / 2) * 1.06;
+  // Look at the water and fish: taller homes sit higher, so the view target goes up too.
+  const targetDefault = pond ? rootY + sy * 2.5 : rootY + sy * 1.3;
   let rFit;
   let targetX = 0;
-  let targetY = mobile ? (pond ? 1.5 : 0.72) : (pond ? 1.5 : 0.7);
+  let targetY = targetDefault;
   if (mobile) {
     // Fit the whole home across the phone screen, hoods and pond rims included.
     const halfW = (pond ? 5.0 : tankShape === 'rimless' ? 4.6 : 5.0) * sx;
-    const widthFit = (halfW * 1.1) / (Math.tan(THREE.MathUtils.degToRad(18)) * aspect);
-    rFit = Math.max(base * Math.max(1, 1.08 / aspect), widthFit);
+    const widthFit = (halfW * 1.1) / (tanH * aspect);
+    const usable = clamp((h - 220) / h, 0.5, 1);
+    rFit = Math.max(base * Math.max(1, 1.08 / aspect), widthFit, halfH / (tanH * usable));
   } else {
     // Keep the tank inside the stage area that is not covered by the side panel.
     const panelEl = document.getElementById('panelShell');
     const panelW = panelEl ? panelEl.getBoundingClientRect().width : 392;
     const stageW = Math.max(320, w - panelW - 16);
     const fit = (12.2 * sx * h) / (10.137 * f * stageW);
-    rFit = base * Math.max(1, fit);
+    rFit = Math.max(base * Math.max(1, fit), halfH / (tanH * 0.82));
     // When the room rack is shown, fit the main tank and the rack side by side.
     if (roomSlotCount > 0) {
       const left = -4.8 * sx;
-      const totalW = (RACK_X_MAX - left) * 1.06;
+      const right = RACK_X_MAX + rackShift;
+      const totalW = (right - left) * 1.06;
       rFit = Math.max(rFit, base * Math.max(1, (totalW * h) / (10.137 * f * stageW)));
-      targetX = clamp((left + RACK_X_MAX) / 2, -6, 6);
+      targetX = clamp((left + right) / 2, -8, 14);
     }
     // Pan vertically so the tank sits between the top hint and the starter goals card.
-    const px = h / (2 * rFit * Math.tan(THREE.MathUtils.degToRad(18)));
+    const px = h / (2 * rFit * tanH);
     const topLimit = 130;
-    const tankTop = ROOT_Y + H + (tankKind === 'pond' ? 0.1 : tankShape === 'rimless' ? 0.45 : 0.62);
-    const tankBase = ROOT_Y;
     const topMin = tankTop - (h / 2 - topLimit) / px;
     const goalsEl = document.getElementById('goalsCard');
     let bottomMax = Infinity;
     if (goalsEl && goalsEl.offsetParent !== null) {
       const goalsTop = goalsEl.getBoundingClientRect().top;
-      bottomMax = tankBase - (h / 2 - goalsTop - 8) / px;
+      // Only the water part must stay above the goals card; the cabinet may sit behind it.
+      const contentBottom = pond ? rootY - 0.25 : rootY - 0.15;
+      bottomMax = contentBottom - (h / 2 - goalsTop - 8) / px;
     }
-    targetY = bottomMax >= topMin ? clamp(pond ? 1.5 : 0.7, topMin, bottomMax) : topMin;
+    targetY = bottomMax >= topMin ? clamp(targetDefault, topMin, bottomMax) : topMin;
   }
   const r = rFit * cam.zoom;
   cam.target.set(targetX, targetY, 0);
@@ -2705,7 +2750,7 @@ function updateVisuals(dt, t) {
     const rt = selectedId ? fishRt.get(selectedId) : null;
     if (rt) {
       const sp = SPECIES[rt.fish.species];
-      const sc = sp.baseScale * stageScale(rt.fish.growth);
+      const sc = sp.baseScale * stageScale(rt.fish.growth) * FISH_VIS;
       highlightRing.visible = true;
       highlightRing.position.set(rt.pos.x, rt.pos.y + sc * 0.42 + 0.2, rt.pos.z);
       const ringScale = 0.8 + sc * 0.35 + Math.sin(t * 3) * 0.04;

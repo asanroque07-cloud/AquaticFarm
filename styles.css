@@ -278,6 +278,19 @@ h1, h2, h3, p { margin: 0; }
 .home-pop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .home-pop-actions .btn { height: 33px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; }
 
+/* Focus bar: shown after you click a tank or pond on the shelf. Clicking only zooms. */
+.home-focus-bar {
+  position: fixed; left: 20px; right: calc(var(--panel-w) + var(--panel-gap) + 12px); bottom: 24px; z-index: 26;
+  width: fit-content; max-width: calc(100vw - 40px); margin: 0 auto;
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 99px;
+  animation: cardIn 0.2s ease both;
+}
+.home-focus-name {
+  font-family: var(--font-display); font-size: 14px; font-weight: 700; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 150px;
+}
+.home-focus-bar .btn { height: 30px; padding: 0 11px; border-radius: 99px; font-size: 11.5px; flex: 0 0 auto; }
+
 /* Goals */
 .goals-card {
   position: fixed; left: 20px; bottom: 20px; z-index: 25; width: 292px; padding: 14px 14px 11px;
@@ -879,6 +892,12 @@ h1, h2, h3, p { margin: 0; }
   .fish-card-head { margin-bottom: 10px; gap: 8px; }
   .fish-card-head h3 { font-size: 17px; }
   .fish-card-close { width: 24px; height: 24px; }
+  .home-focus-bar {
+    left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
+    max-width: none; transition: opacity 0.2s ease;
+  }
+  .home-focus-name { max-width: 110px; }
+  body.sheet-open .home-focus-bar { opacity: 0; pointer-events: none; }
 
   .mobile-goals-btn {
     position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 44;
