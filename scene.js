@@ -11,6 +11,13 @@ const TAU = Math.PI * 2;
 let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
 let pondGroup = null, pondWaterMat = null, pondPads = [], pondRipples = [];
 let tankKind = 'tank';
+// Shape of the tank model, so each home looks like its shop picture.
+let tankShape = 'rimless';
+let frameGroup = null, frameMatRef = null;
+let cabGroups = {}, hoodCanopy = null, hoodMatRef = null, lampBar = null;
+let pondReeds = null;
+let camFocus = null;
+const homeSlots = new Map();
 // Shelf rack in the room that shows the other homes (tanks and ponds)
 const RACK = { cols: [6.75, 8.65, 10.55], rows: [-2.9, -0.35, 2.2], z: -2.6, w: 1.7, h: 2.0, d: 1.0 };
 const RACK_X_MAX = 12.1;
@@ -588,6 +595,55 @@ function buildLights() {
   scene.add(rim);
 }
 
+/* Cabinet under the tank. Three looks: wood, black, or an open stand. */
+function buildCabinet(kind) {
+  const g = new THREE.Group();
+  let dark, mid, light, inset, trim;
+  if (kind === 'wood') {
+    dark = std(0x2a1b15, { rough: 0.6, metal: 0.05 });
+    mid = std(0x3a2820, { rough: 0.55, metal: 0.05 });
+    light = std(0x463126, { rough: 0.5, metal: 0.05 });
+    inset = std(0x261812, { rough: 0.65, metal: 0.04 });
+    trim = std(0xcba264, { rough: 0.28, metal: 0.85 });
+  } else if (kind === 'black') {
+    dark = std(0x15191d, { rough: 0.62, metal: 0.1 });
+    mid = std(0x1d2227, { rough: 0.5, metal: 0.15 });
+    light = std(0x232a30, { rough: 0.55, metal: 0.1 });
+    inset = std(0x101418, { rough: 0.7, metal: 0.08 });
+    trim = std(0x9aa6ad, { rough: 0.34, metal: 0.7 });
+  } else {
+    dark = std(0x4c3828, { rough: 0.66, metal: 0.04 });
+    mid = std(0x7a5c41, { rough: 0.56, metal: 0.04 });
+    light = std(0x62493a, { rough: 0.58, metal: 0.04 });
+    inset = std(0x3b2a1e, { rough: 0.7, metal: 0.03 });
+    trim = std(0xbfc7cc, { rough: 0.36, metal: 0.6 });
+  }
+  if (kind === 'stand') {
+    // Open rimless stand: top slab on slim legs
+    addBox(g, 8.9, 0.2, 5.0, 0, -0.1, 0, mid, { cast: true, receive: true });
+    addBox(g, 8.5, 0.16, 4.7, 0, -0.27, 0, dark, { cast: true, receive: true });
+    for (const x of [-4.0, 4.0]) for (const z of [-2.1, 2.1]) {
+      addBox(g, 0.24, 2.72, 0.24, x, -1.66, z, dark, { cast: true });
+    }
+    for (const z of [-2.1, 2.1]) addBox(g, 7.9, 0.14, 0.14, 0, -1.2, z, dark);
+    addBox(g, 0.14, 0.14, 4.1, 0, -2.7, 0, dark);
+  } else {
+    addBox(g, 9.0, 0.24, 5.2, 0, -0.12, 0, mid, { cast: true, receive: true });
+    addBox(g, 8.6, 2.3, 4.7, 0, -1.4, 0, dark, { cast: true, receive: true });
+    for (const side of [-1, 1]) {
+      addBox(g, 3.95, 1.72, 0.08, side * 2.06, -1.42, 2.36, light, { receive: true });
+      addBox(g, 3.2, 1.08, 0.045, side * 2.06, -1.42, 2.405, inset);
+      addBox(g, 0.065, 0.62, 0.07, side * 0.45, -1.3, 2.5, trim, { cast: true });
+      addBox(g, 0.14, 2.3, 0.14, side * 4.25, -1.4, 2.34, light);
+    }
+    for (const x of [-3.85, 3.85]) for (const z of [-1.9, 1.9]) {
+      addBox(g, 0.26, 0.25, 0.26, x, -2.675, z, dark, { cast: true });
+    }
+  }
+  cabGroups[kind] = g;
+  return g;
+}
+
 function buildRoomAndTank() {
   const FLOOR_Y = -3.35;
   tankRoot = new THREE.Group();
@@ -624,25 +680,10 @@ function buildRoomAndTank() {
   glow.position.set(0, FLOOR_Y + 0.012, 0.4);
   scene.add(glow);
 
-  // Cabinet
-  const cab = new THREE.Group();
-  tankRoot.add(cab);
-  const woodDark = std(0x2a1b15, { rough: 0.6, metal: 0.05 });
-  const wood = std(0x3a2820, { rough: 0.55, metal: 0.05 });
-  const woodLight = std(0x463126, { rough: 0.5, metal: 0.05 });
-  const woodInset = std(0x261812, { rough: 0.65, metal: 0.04 });
-  const brass = std(0xcba264, { rough: 0.28, metal: 0.85 });
-
-  addBox(cab, 9.0, 0.24, 5.2, 0, -0.12, 0, wood, { cast: true, receive: true });
-  addBox(cab, 8.6, 2.3, 4.7, 0, -1.4, 0, woodDark, { cast: true, receive: true });
-  for (const side of [-1, 1]) {
-    addBox(cab, 3.95, 1.72, 0.08, side * 2.06, -1.42, 2.36, woodLight, { receive: true });
-    addBox(cab, 3.2, 1.08, 0.045, side * 2.06, -1.42, 2.405, woodInset);
-    addBox(cab, 0.065, 0.62, 0.07, side * 0.45, -1.3, 2.5, brass, { cast: true });
-  }
-  for (const x of [-3.85, 3.85]) for (const z of [-1.9, 1.9]) {
-    addBox(cab, 0.26, 0.25, 0.26, x, -2.675, z, woodDark, { cast: true });
-  }
+  // Cabinet under the tank: one look per tank shape.
+  tankRoot.add(buildCabinet('wood'));
+  tankRoot.add(buildCabinet('black'));
+  tankRoot.add(buildCabinet('stand'));
 
   // Tank
   tankGroup = new THREE.Group();
@@ -664,20 +705,41 @@ function buildRoomAndTank() {
   pane(W, 0.06, D, 0, 0.04, 0, 0.07);
 
   const frameMat = std(0x0c1e27, { rough: 0.42, metal: 0.42 });
+  frameMatRef = frameMat;
+  frameGroup = new THREE.Group();
+  tankGroup.add(frameGroup);
   // Bottom rim
-  addBox(tankGroup, W + 0.42, 0.2, 0.27, 0, 0.06, D / 2 + 0.05, frameMat, { cast: true });
-  addBox(tankGroup, W + 0.42, 0.2, 0.27, 0, 0.06, -D / 2 - 0.05, frameMat);
-  addBox(tankGroup, 0.27, 0.2, D + 0.1, W / 2 + 0.05, 0.06, 0, frameMat, { cast: true });
-  addBox(tankGroup, 0.27, 0.2, D + 0.1, -W / 2 - 0.05, 0.06, 0, frameMat, { cast: true });
+  addBox(frameGroup, W + 0.42, 0.2, 0.27, 0, 0.06, D / 2 + 0.05, frameMat, { cast: true });
+  addBox(frameGroup, W + 0.42, 0.2, 0.27, 0, 0.06, -D / 2 - 0.05, frameMat);
+  addBox(frameGroup, 0.27, 0.2, D + 0.1, W / 2 + 0.05, 0.06, 0, frameMat, { cast: true });
+  addBox(frameGroup, 0.27, 0.2, D + 0.1, -W / 2 - 0.05, 0.06, 0, frameMat, { cast: true });
   // Top rim
-  addBox(tankGroup, W + 0.34, 0.11, 0.2, 0, H + 0.02, D / 2 + 0.02, frameMat);
-  addBox(tankGroup, W + 0.34, 0.11, 0.2, 0, H + 0.02, -D / 2 - 0.02, frameMat);
-  addBox(tankGroup, 0.2, 0.11, D + 0.04, W / 2 + 0.02, H + 0.02, 0, frameMat);
-  addBox(tankGroup, 0.2, 0.11, D + 0.04, -W / 2 - 0.02, H + 0.02, 0, frameMat);
+  addBox(frameGroup, W + 0.34, 0.11, 0.2, 0, H + 0.02, D / 2 + 0.02, frameMat);
+  addBox(frameGroup, W + 0.34, 0.11, 0.2, 0, H + 0.02, -D / 2 - 0.02, frameMat);
+  addBox(frameGroup, 0.2, 0.11, D + 0.04, W / 2 + 0.02, H + 0.02, 0, frameMat);
+  addBox(frameGroup, 0.2, 0.11, D + 0.04, -W / 2 - 0.02, H + 0.02, 0, frameMat);
   // Corner posts
   for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) {
-    addBox(tankGroup, 0.085, H, 0.085, x, H / 2, z, frameMat);
+    addBox(frameGroup, 0.085, H, 0.085, x, H / 2, z, frameMat);
   }
+  // Hood on top: wood canopy for cabinet tanks, black hood for hood tanks.
+  hoodMatRef = std(0x12161a, { rough: 0.42, metal: 0.3 });
+  hoodCanopy = new THREE.Group();
+  tankGroup.add(hoodCanopy);
+  addBox(hoodCanopy, W + 0.95, 0.24, D + 0.85, 0, H + 0.52, 0, hoodMatRef, { cast: true });
+  addBox(hoodCanopy, W + 0.8, 0.1, D + 0.7, 0, H + 0.66, 0, hoodMatRef, { cast: true });
+  for (const side of [-1, 1]) {
+    addBox(hoodCanopy, 0.16, 0.4, D + 0.6, side * (W / 2 + 0.42), H + 0.28, 0, hoodMatRef, { cast: true });
+  }
+  addBox(hoodCanopy, W + 0.8, 0.4, 0.16, 0, H + 0.28, -D / 2 - 0.36, hoodMatRef, { cast: true });
+  addBox(hoodCanopy, W + 0.5, 0.14, 0.2, 0, H + 0.42, D / 2 + 0.28, hoodMatRef, { cast: true });
+  // Lamp bar that lights the water from above
+  lampBar = new THREE.Group();
+  tankGroup.add(lampBar);
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xe9fbff });
+  lampMat.toneMapped = false;
+  addBox(lampBar, W - 0.7, 0.05, 0.3, 0, H + 0.16, 0.5, lampMat);
+  addBox(lampBar, W - 0.4, 0.06, 0.36, 0, H + 0.2, 0.5, std(0x1b2429, { rough: 0.5, metal: 0.3 }));
   // Subtle glowing glass edges
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(W + 0.01, H - 0.05, D + 0.01)),
@@ -1043,61 +1105,140 @@ function buildMiniHome(home, x, y, z, parent) {
   parent.add(g);
   const w = RACK.w, h = RACK.h, d = RACK.d;
   const hit = new THREE.Mesh(
-    new THREE.BoxGeometry(w + 0.16, h + 0.2, d + 0.45),
+    new THREE.BoxGeometry(w + 0.34, h + 0.34, d + 0.45),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
   );
   hit.position.y = h / 2;
   hit.userData.homeId = home.id;
   g.add(hit);
   homeHits.push(hit);
+  homeSlots.set(home.id, new THREE.Vector3(x, y + h * 0.48, z));
 
-  const frameMat = std(0x0c1e27, { rough: 0.45, metal: 0.4 });
+  const shape = home.shape || (home.kind === 'pond' ? 'pond' : 'hood');
   const dirty = clamp((70 - (Number(home.water) || 100)) / 55, 0, 1);
   const waterCol = new THREE.Color(0x27a3cf).lerp(new THREE.Color(0x55784a), dirty);
   const waterMat = new THREE.MeshBasicMaterial({ color: waterCol, transparent: true, opacity: 0.4 + dirty * 0.2, depthWrite: false });
   waterMat.toneMapped = false;
   const cols = home.fishColors && home.fishColors.length ? home.fishColors : [0xffb16a];
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0xa7e6ff, transparent: true, opacity: 0.1, depthWrite: false });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0xbbeeff, transparent: true, opacity: 0.3, depthWrite: false });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xf2fdff });
+  lampMat.toneMapped = false;
+  const sandMat = std(0xd9b57d, { rough: 0.95, metal: 0 });
 
-  if (home.kind === 'pond') {
-    // Small round stone pond bowl
-    addCyl(g, 0.86, 0.72, 0.78, 0, 0.39, 0, std(0x6f7d82, { rough: 0.92, metal: 0.03 }), { seg: 26 });
+  if (shape === 'pond' || shape === 'lily') {
+    // Round stone pond bowl (Lily Pond is bigger with more pads and flowers)
+    const bowl = new THREE.Group();
+    bowl.scale.setScalar(shape === 'lily' ? 1.08 : 1);
+    g.add(bowl);
+    addCyl(bowl, 0.86, 0.72, 0.78, 0, 0.39, 0, std(0x6f7d82, { rough: 0.92, metal: 0.03 }), { seg: 26 });
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.13, 10, 30), std(0x8b9799, { rough: 0.9, metal: 0.03 }));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.8;
-    g.add(rim);
+    bowl.add(rim);
     const water = new THREE.Mesh(new THREE.CircleGeometry(0.74, 30), waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.y = 0.8;
     water.renderOrder = 4;
-    g.add(water);
-    for (const [px, pz, r] of [[-0.3, 0.14, 0.2], [0.27, -0.22, 0.16]]) {
+    bowl.add(water);
+    const padDefs = shape === 'lily'
+      ? [[-0.3, 0.14, 0.2], [0.27, -0.22, 0.16], [0.06, 0.3, 0.15], [0.4, 0.16, 0.12], [-0.2, -0.34, 0.14]]
+      : [[-0.3, 0.14, 0.2], [0.27, -0.22, 0.16]];
+    for (const [px, pz, r] of padDefs) {
       const pad = new THREE.Mesh(
         new THREE.CircleGeometry(r, 12, 0.4, TAU - 0.8),
         std(0x3fb871, { rough: 0.7, metal: 0.03, side: THREE.DoubleSide })
       );
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(px, 0.815, pz);
-      g.add(pad);
+      bowl.add(pad);
     }
-    cols.slice(0, 3).forEach((c, i) => addMiniFish(g, c, -0.22 + i * 0.26, 0.86, 0.22 - i * 0.2));
-  } else {
-    // Small glass tank
-    addBox(g, w + 0.12, 0.12, d + 0.12, 0, 0.06, 0, frameMat);
-    addBox(g, w + 0.08, 0.07, d + 0.08, 0, h, 0, frameMat);
-    const glass = addBox(g, w, h - 0.12, d, 0, h / 2 + 0.02, 0, new THREE.MeshBasicMaterial({ color: 0xa7e6ff, transparent: true, opacity: 0.1, depthWrite: false }));
-    glass.renderOrder = 8;
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h - 0.12, d)),
-      new THREE.LineBasicMaterial({ color: 0xbbeeff, transparent: true, opacity: 0.3, depthWrite: false })
-    );
-    edges.position.y = h / 2 + 0.02;
-    g.add(edges);
-    addBox(g, w - 0.1, 0.14, d - 0.1, 0, 0.19, 0, std(0xd9b57d, { rough: 0.95, metal: 0 }));
-    const wh = h * 0.72;
-    const water = addBox(g, w - 0.12, wh, d - 0.12, 0, 0.26 + wh / 2, 0, waterMat);
-    water.renderOrder = 3;
-    cols.slice(0, 4).forEach((c, i) => addMiniFish(g, c, -0.34 + (i % 2) * 0.6, 0.6 + Math.floor(i / 2) * 0.5, -0.18 + i * 0.12));
+    if (shape === 'lily') {
+      for (const [px, pz] of [[-0.12, 0.12], [0.2, -0.1]]) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0xff9ec4, { rough: 0.5, metal: 0.02 }));
+        fl.scale.set(1.3, 0.55, 1.3);
+        fl.position.set(px, 0.87, pz);
+        bowl.add(fl);
+      }
+    } else {
+      // Cattails on the garden pond
+      for (const [px, pz] of [[-0.62, -0.35], [0.6, -0.4], [0.7, 0.25]]) {
+        addCyl(bowl, 0.02, 0.025, 0.95, px, 1.15, pz, std(0x4c9a58, { rough: 0.8, metal: 0.02 }), { seg: 6 });
+        addCyl(bowl, 0.065, 0.065, 0.24, px, 1.68, pz, std(0x7a4a24, { rough: 0.9, metal: 0.02 }), { seg: 8 });
+      }
+    }
+    cols.slice(0, 3).forEach((c, i) => addMiniFish(bowl, c, -0.22 + i * 0.26, 0.86, 0.22 - i * 0.2));
+    return;
   }
+
+  const woodMat = std(0x3a2820, { rough: 0.55, metal: 0.05 });
+  const woodDark = std(0x2a1b15, { rough: 0.6, metal: 0.05 });
+  const frameMat = std(shape === 'hood' ? 0x12161a : shape === 'rimless' ? 0x1c2429 : 0x2b1b12, {
+    rough: 0.45, metal: shape === 'hood' || shape === 'rimless' ? 0.4 : 0.15,
+  });
+
+  if (shape === 'corner') {
+    // Six-sided corner tank on a wood cabinet with a wood hood
+    const R = w * 0.6, th = h - 0.46;
+    const base = addCyl(g, R + 0.05, R + 0.05, 0.22, 0, 0.13, 0, woodMat, { seg: 6 });
+    base.rotation.y = Math.PI / 6;
+    base.castShadow = true;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, th, 6), glassMat);
+    body.position.y = 0.24 + th / 2;
+    body.rotation.y = Math.PI / 6;
+    body.renderOrder = 8;
+    g.add(body);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(R, R, th, 6)), edgeMat);
+    edges.position.y = 0.24 + th / 2;
+    edges.rotation.y = Math.PI / 6;
+    g.add(edges);
+    const wh = th * 0.66;
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.08, R - 0.08, wh, 6), waterMat);
+    water.position.y = 0.28 + wh / 2;
+    water.rotation.y = Math.PI / 6;
+    water.renderOrder = 3;
+    g.add(water);
+    const cap = addCyl(g, R + 0.1, R + 0.1, 0.18, 0, h + 0.05, 0, woodDark, { seg: 6 });
+    cap.rotation.y = Math.PI / 6;
+    addBox(g, w * 0.72, 0.05, 0.14, 0, h - 0.06, 0.12, lampMat);
+    cols.slice(0, 4).forEach((c, i) => addMiniFish(g, c, -0.28 + (i % 2) * 0.56, 0.64 + Math.floor(i / 2) * 0.5, 0.2));
+    return;
+  }
+
+  // Rectangular tanks
+  const baseH = shape === 'cabinet' ? 0.3 : shape === 'rimless' ? 0.05 : 0.12;
+  const gh = h - baseH;
+  const cy = baseH + gh / 2;
+  if (shape === 'cabinet') {
+    addBox(g, w + 0.16, baseH, d + 0.16, 0, baseH / 2, 0, woodMat, { cast: true });
+    addBox(g, w + 0.1, 0.05, d + 0.1, 0, baseH + gh + 0.02, 0, woodDark);
+  } else if (shape === 'rimless') {
+    addBox(g, w + 0.1, baseH, d + 0.1, 0, baseH / 2, 0, frameMat);
+  } else {
+    addBox(g, w + 0.12, baseH, d + 0.12, 0, baseH / 2, 0, frameMat);
+    addBox(g, w + 0.08, 0.07, d + 0.08, 0, h, 0, frameMat);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      addBox(g, 0.05, gh, 0.05, sx * (w / 2), cy, sz * (d / 2), frameMat);
+    }
+  }
+  const glass = addBox(g, w, gh, d, 0, cy, 0, glassMat);
+  glass.renderOrder = 8;
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, gh, d)), edgeMat);
+  edges.position.y = cy;
+  g.add(edges);
+  addBox(g, w - 0.1, 0.14, d - 0.1, 0, baseH + 0.07, 0, sandMat);
+  const wh = gh * 0.72;
+  const water = addBox(g, w - 0.12, wh, d - 0.12, 0, baseH + 0.13 + wh / 2, 0, waterMat);
+  water.renderOrder = 3;
+  // Light and hood on top
+  if (shape === 'rimless') {
+    addBox(g, w - 0.1, 0.06, 0.2, 0, h + 0.18, 0, frameMat);
+    addBox(g, w - 0.24, 0.05, 0.14, 0, h + 0.14, 0, lampMat);
+  } else {
+    addBox(g, w + 0.2, 0.18, d + 0.2, 0, h + 0.14, 0, shape === 'cabinet' ? woodDark : frameMat, { cast: true });
+    addBox(g, w - 0.24, 0.05, 0.14, 0, h + 0.03, 0.05, lampMat);
+  }
+  cols.slice(0, 4).forEach((c, i) => addMiniFish(g, c, -0.34 + (i % 2) * 0.6, 0.62 + Math.floor(i / 2) * 0.5, -0.18 + i * 0.12));
 }
 
 function buildAddSlot(x, y, z, parent) {
@@ -1136,6 +1277,7 @@ export function setRoomHomes(homes) {
   }
   homeHits = [];
   roomFishAnim = [];
+  homeSlots.clear();
   const list = Array.isArray(homes) ? homes.slice(0, RACK_SLOTS) : [];
   let i = 0;
   const cols = RACK.cols.length;
@@ -1278,9 +1420,9 @@ function buildPond() {
     pad.add(leaf);
     pondGroup.add(pad);
     pondPads.push({ mesh: pad, baseY: WATER + 0.035, phase: rand(0, TAU) });
-    if (i === 1 || i === 5) {
+    if (i === 1 || i === 3 || i === 5 || i === 7) {
       const flower = new THREE.Group();
-      const petalMat = std(i === 1 ? 0xffb7d2 : 0xfff0f5, { rough: 0.55, metal: 0.02 });
+      const petalMat = std(i === 1 || i === 5 ? 0xffb7d2 : 0xfff0f5, { rough: 0.55, metal: 0.02 });
       const core = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), std(0xffd166, { rough: 0.5, metal: 0.05 }));
       core.position.y = 0.09;
       flower.add(core);
@@ -1295,6 +1437,35 @@ function buildPond() {
       }
       flower.position.set(rand(-0.1, 0.1), 0.03, rand(-0.1, 0.1));
       pad.add(flower);
+    }
+  }
+
+  // Cattails: only shown for the Garden Pond, like its shop picture
+  pondReeds = new THREE.Group();
+  pondGroup.add(pondReeds);
+  const stemMat = std(0x4c9a58, { rough: 0.8, metal: 0.02 });
+  const headMat = std(0x7a4a24, { rough: 0.9, metal: 0.02 });
+  for (const [a, dist] of [[1.15, R - 0.55], [4.2, R - 0.6]]) {
+    const clump = new THREE.Group();
+    clump.position.set(Math.cos(a) * dist, SAND + 0.05, Math.sin(a) * dist);
+    pondReeds.add(clump);
+    for (let i = 0; i < 6; i++) {
+      const ox = rand(-0.32, 0.32), oz = rand(-0.3, 0.3);
+      const hgt = rand(2.5, 3.4);
+      const stem = addCyl(clump, 0.03, 0.035, hgt, ox, hgt / 2, oz, stemMat, { seg: 6 });
+      stem.rotation.z = rand(-0.07, 0.07);
+      if (i < 4) {
+        addCyl(clump, 0.09, 0.09, 0.5, ox, hgt + 0.2, oz, headMat, { seg: 8 });
+      } else {
+        const leaf = new THREE.Mesh(
+          makeLeafGeometry(hgt * 0.82, 0.1, rand(0.08, 0.2)),
+          std(0x3f9a5c, { rough: 0.8, metal: 0.02, side: THREE.DoubleSide })
+        );
+        leaf.position.set(ox, 0, oz);
+        leaf.rotation.y = rand(0, TAU);
+        leafSway.push({ mesh: leaf, base: rand(-0.1, 0.1), phase: rand(0, TAU), amp: 0.04 });
+        clump.add(leaf);
+      }
     }
   }
 
@@ -2014,6 +2185,44 @@ export function setTankKind(kind) {
   if (pondGroup) pondGroup.visible = tankKind === 'pond';
   if (highlightRing) highlightRing.visible = false;
 }
+/* Each home keeps the shape from its shop picture: rimless, hood, cabinet, corner, pond, lily. */
+export function setTankShape(shape) {
+  tankShape = shape || 'rimless';
+  const s = tankShape;
+  const wood = s === 'cabinet' || s === 'corner';
+  const rimless = s === 'rimless';
+  if (frameGroup) frameGroup.visible = !rimless;
+  if (frameMatRef) {
+    frameMatRef.color.set(wood ? 0x2b1b12 : 0x0c1e27);
+    frameMatRef.roughness = wood ? 0.5 : 0.42;
+    frameMatRef.metalness = wood ? 0.15 : 0.42;
+  }
+  if (cabGroups.wood) cabGroups.wood.visible = wood;
+  if (cabGroups.black) cabGroups.black.visible = s === 'hood';
+  if (cabGroups.stand) cabGroups.stand.visible = rimless;
+  if (hoodMatRef) hoodMatRef.color.set(wood ? 0x2b1b12 : 0x12161a);
+  if (hoodCanopy) hoodCanopy.visible = !rimless && tankKind === 'tank';
+  if (lampBar) lampBar.visible = tankKind === 'tank';
+  if (pondReeds) pondReeds.visible = s === 'pond';
+  applyCamera();
+}
+/* Zoom the camera onto one home on the room shelf. It does not change the other homes. */
+export function focusHome(id) {
+  const p = homeSlots.get(id);
+  if (!p) { clearFocus(); return false; }
+  camFocus = p.clone();
+  cam.zoom = 1.15;
+  cam.zoomT = 0.8;
+  applyCamera();
+  return true;
+}
+export function clearFocus() {
+  if (!camFocus) return;
+  camFocus = null;
+  cam.zoom = 1;
+  cam.zoomT = 1;
+  applyCamera();
+}
 export function setGear(gear) {
   if (!filterProps) return;
   const g = gear || {};
@@ -2033,9 +2242,11 @@ export function setSelectedFish(id) {
   if (highlightRing && !id) highlightRing.visible = false;
 }
 export function resetCamera() {
+  camFocus = null;
   cam.az = cam.azT = DEFAULT_CAM.az;
   cam.el = cam.elT = DEFAULT_CAM.el;
-  cam.zoom = cam.zoomT = DEFAULT_CAM.zoom;
+  cam.zoom = DEFAULT_CAM.zoom * 0.82;
+  cam.zoomT = DEFAULT_CAM.zoom;
   applyCamera();
 }
 
@@ -2050,6 +2261,20 @@ function applyCamera() {
   const aspect = w / h;
   const mobile = w <= 900;
   const pond = tankKind === 'pond';
+  if (camFocus) {
+    // Looking at one home on the shelf: zoom to it, leave the rest of the room as it is.
+    cam.target.set(camFocus.x, camFocus.y, camFocus.z);
+    const r = 11.2 * cam.zoom;
+    const el = Math.max(cam.el, 0.1);
+    const ce = Math.cos(el), se = Math.sin(el);
+    camera.position.set(
+      cam.target.x + Math.sin(cam.az) * ce * r,
+      cam.target.y + se * r,
+      cam.target.z + Math.cos(cam.az) * ce * r
+    );
+    camera.lookAt(cam.target);
+    return;
+  }
   const sx = currentScale();
   const f = 0.9 + 0.1 * sx;
   const base = 15.6 * f;
@@ -2057,7 +2282,10 @@ function applyCamera() {
   let targetX = 0;
   let targetY = mobile ? (pond ? 1.5 : 0.72) : (pond ? 1.5 : 0.7);
   if (mobile) {
-    rFit = base * Math.max(1, 1.08 / aspect);
+    // Fit the whole home across the phone screen, hoods and pond rims included.
+    const halfW = (pond ? 5.0 : tankShape === 'rimless' ? 4.6 : 5.0) * sx;
+    const widthFit = (halfW * 1.1) / (Math.tan(THREE.MathUtils.degToRad(18)) * aspect);
+    rFit = Math.max(base * Math.max(1, 1.08 / aspect), widthFit);
   } else {
     // Keep the tank inside the stage area that is not covered by the side panel.
     const panelEl = document.getElementById('panelShell');
@@ -2075,7 +2303,7 @@ function applyCamera() {
     // Pan vertically so the tank sits between the top hint and the starter goals card.
     const px = h / (2 * rFit * Math.tan(THREE.MathUtils.degToRad(18)));
     const topLimit = 130;
-    const tankTop = ROOT_Y + H + 0.1;
+    const tankTop = ROOT_Y + H + (tankKind === 'pond' ? 0.1 : tankShape === 'rimless' ? 0.45 : 0.62);
     const tankBase = ROOT_Y;
     const topMin = tankTop - (h / 2 - topLimit) / px;
     const goalsEl = document.getElementById('goalsCard');

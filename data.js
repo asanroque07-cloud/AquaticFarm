@@ -20,6 +20,10 @@ export const GROW_WATER = 40;
 export const GROW_FULL = 35;
 export const BREED_FULL = 45;
 export const MIN_RESTOCK_CASH = 18;
+// Fish keep growing while the game is closed. Time away is capped, and grows slower.
+export const OFFLINE_CAP = 6 * 3600;     // max seconds counted while away (6 hours)
+export const OFFLINE_GROW_MULT = 0.35;  // growth speed while away
+export const OFFLINE_WATER_MULT = 0.15; // water gets dirty slower while away
 // Water change (clean the tank by hand).
 export const CLEAN_COOLDOWN = 25;
 export const CLEAN_GAIN = 32;
@@ -120,12 +124,12 @@ export const SPECIES = {
 export const SPECIES_ORDER = ['common', 'fantail', 'oranda', 'ranchu', 'koi', 'betta', 'angelfish', 'neon', 'guppy', 'arowana'];
 
 export const TANKS = [
-  { id: 'starter', name: 'Starter 60L', capacity: 60, price: 0, kind: 'tank', maxFish: 24, scale: [1.0, 1.0], blurb: 'A cozy home for your first goldfish.' },
-  { id: 'community', name: 'Community 120L', capacity: 120, price: 65, kind: 'tank', maxFish: 24, scale: [1.09, 1.06], blurb: 'Room for a mixed community of fish.' },
-  { id: 'showcase', name: 'Showcase 220L', capacity: 220, price: 140, kind: 'tank', maxFish: 24, scale: [1.18, 1.12], blurb: 'A statement tank for serious breeders.' },
-  { id: 'grand', name: 'Grand 360L', capacity: 360, price: 260, kind: 'tank', maxFish: 32, scale: [1.28, 1.18], blurb: 'Space for a full aquarium empire.' },
-  { id: 'pond', name: 'Garden Pond 600L', capacity: 600, price: 450, kind: 'pond', maxFish: 48, scale: [1.14, 1.1], blurb: 'A stone pond in the garden. Holds many fish and big fish.' },
-  { id: 'bigpond', name: 'Lily Pond 1000L', capacity: 1000, price: 800, kind: 'pond', maxFish: 72, scale: [1.3, 1.24], blurb: 'A huge pond with lily pads. Room for a school of giants.' },
+  { id: 'starter', name: 'Starter 60L', capacity: 60, price: 0, kind: 'tank', shape: 'rimless', maxFish: 24, scale: [1.0, 1.0], blurb: 'A cozy rimless glass tank for your first goldfish.' },
+  { id: 'community', name: 'Community 120L', capacity: 120, price: 65, kind: 'tank', shape: 'hood', maxFish: 24, scale: [1.09, 1.06], blurb: 'Glass tank with a black frame and a light hood.' },
+  { id: 'showcase', name: 'Showcase 220L', capacity: 220, price: 140, kind: 'tank', shape: 'cabinet', maxFish: 24, scale: [1.18, 1.12], blurb: 'A wood cabinet tank with a hood. A statement for serious breeders.' },
+  { id: 'grand', name: 'Grand 360L', capacity: 360, price: 260, kind: 'tank', shape: 'corner', maxFish: 32, scale: [1.28, 1.18], blurb: 'A big corner tank on a wood cabinet. Space for a full aquarium empire.' },
+  { id: 'pond', name: 'Garden Pond 600L', capacity: 600, price: 450, kind: 'pond', shape: 'pond', maxFish: 48, scale: [1.14, 1.1], blurb: 'A round stone pond with reeds. Holds many fish and big fish.' },
+  { id: 'bigpond', name: 'Lily Pond 1000L', capacity: 1000, price: 800, kind: 'pond', shape: 'lily', maxFish: 72, scale: [1.3, 1.24], blurb: 'A huge pond full of lily pads and flowers. Room for a school of giants.' },
 ];
 
 export const GEAR = [
