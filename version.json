@@ -1,0 +1,11 @@
+{
+  "code": 12,
+  "name": "1.2.0",
+  "zip": "https://aquaticfarm.vercel.app/downloads/aquahaven-web.zip",
+  "apk": "https://aquaticfarm.vercel.app/downloads/AquaHaven.apk",
+  "notes": [
+    "In-app updates: tap Update now and the game updates itself. No APK install.",
+    "Graphic upgrade: clearer water, glossy scaled fish, brighter colours and soft caustics.",
+    "Fixed the phone header overlap, stacked popups and panel overlap."
+  ]
+}

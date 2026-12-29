@@ -23,8 +23,8 @@
 
   // Tell each device which file or path works for it.
   if (isIOS) installNote.textContent = 'AquaHaven is an Android app. There is no iPhone or iPad app yet.';
-  else if (isAndroid) installNote.textContent = 'Android app file (.apk), 1.0 MB. Free. Works offline.';
-  else installNote.textContent = 'Android app file (.apk), 1.0 MB. Free. Works offline. Copy it to an Android phone to install.';
+  else if (isAndroid) installNote.textContent = 'Android app file (.apk), 1.3 MB. Free. Works offline. New updates come inside the app.';
+  else installNote.textContent = 'Android app file (.apk), 1.3 MB. Free. Works offline. Copy it to an Android phone to install.';
 
   function setHelp(open) {
     help.hidden = !open;

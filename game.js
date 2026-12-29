@@ -16,6 +16,8 @@ import { unlockMusic, toggleMusic, setMusic, musicWanted, musicVolume, setVolume
 const SAVE_KEY = 'aquahaven_save_v2';
 const SAVE_VERSION = 3;
 const SETTINGS_KEY = 'aquahaven_settings';
+const APP_VERSION = { code: 12, name: '1.2.0' };
+const UPDATE_TIMEOUT = 4200;
 
 /* ------------------------------------------------------------------ */
 /* Icons                                                               */
@@ -47,6 +49,7 @@ const ICONS = {
   pond: '<ellipse cx="12" cy="14" rx="9" ry="5"/><path d="M5 9.5c2-2 4-2 6 0s4 2 6 0"/><path d="M12 9.5V6M12 6c1.2-1.4 2.8-1.4 3.8-.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   bag: '<path d="M5 8h14l-1.3 11.2a1.5 1.5 0 0 1-1.5 1.3H7.8a1.5 1.5 0 0 1-1.5-1.3L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  download: '<path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/>',
 };
 function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
@@ -70,6 +73,8 @@ function cacheEls() {
     'homeFocusView', 'homeFocusEdit', 'homeFocusBack', 'shopBtn', 'sheetHandle',
     'settingsBtn', 'settingsModal', 'settingsClose', 'settingsDoneBtn', 'realismOptions', 'realismNote',
     'soundToggle', 'soundState', 'volumeRange', 'volumeValue',
+    'updateModal', 'updateTitle', 'updateLead', 'updateNotes', 'updateProgress', 'updateBar',
+    'updateProgressText', 'updateBtn', 'updateFoot',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -370,12 +375,16 @@ function feedStatus(t = cur()) {
 /* ------------------------------------------------------------------ */
 function showToast(text, tone = 'info') {
   if (!els.toasts) return;
+  // Do not stack the same message twice.
+  const last = els.toasts.lastElementChild;
+  if (last && !last.classList.contains('out') && last.dataset.text === text) return;
   const div = document.createElement('div');
   div.className = 'toast ' + tone;
+  div.dataset.text = text;
   const ico = tone === 'good' ? 'check' : tone === 'warn' ? 'info' : 'spark';
   div.innerHTML = `<span class="toast-ico">${icon(ico)}</span><span>${text}</span>`;
   els.toasts.appendChild(div);
-  while (els.toasts.children.length > 4) els.toasts.firstElementChild.remove();
+  while (els.toasts.children.length > 2) els.toasts.firstElementChild.remove();
   setTimeout(() => {
     div.classList.add('out');
     setTimeout(() => div.remove(), 280);
@@ -1410,6 +1419,135 @@ function finishLoader() {
   }));
 }
 
+/* ------------------------------------------------------------------ */
+/* In-app update                                                       */
+/* A new version is announced on the loading screen. In the Android app  */
+/* the Update button downloads the new web files and reloads the game.   */
+/* In the browser it clears the offline cache and reloads.               */
+/* ------------------------------------------------------------------ */
+let updateInfo = null;
+let updating = false;
+
+function nativeUpdater() {
+  const b = window.AquaHavenUpdate;
+  return b && typeof b.check === 'function' && typeof b.download === 'function' ? b : null;
+}
+
+// Ask the server (or the Android app shell) for the newest version info.
+function checkForUpdate(cb) {
+  let done = false;
+  const finish = (info) => { if (done) return; done = true; cb(info); };
+  const bridge = nativeUpdater();
+  if (bridge) {
+    window.__ahUpdateCheck = (raw) => {
+      try {
+        const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        finish(info && typeof info === 'object' ? info : null);
+      } catch (err) { finish(null); }
+    };
+    try { bridge.check(APP_VERSION.code); } catch (err) { finish(null); }
+    return;
+  }
+  if (location.protocol === 'file:') { finish(null); return; }
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((info) => finish(info && typeof info === 'object' ? info : null))
+    .catch(() => finish(null));
+}
+
+function setUpdateBusy(busy, text) {
+  if (els.updateBtn) {
+    els.updateBtn.disabled = busy;
+    els.updateBtn.textContent = busy ? 'Updating…' : 'Update now';
+  }
+  if (els.updateProgress) els.updateProgress.hidden = !busy;
+  if (busy && els.updateBar) els.updateBar.style.width = '8%';
+  if (busy && els.updateProgressText && text) els.updateProgressText.textContent = text;
+}
+
+function paintUpdateModal(info) {
+  updateInfo = info;
+  if (!els.updateModal) return;
+  const name = info.name ? ' ' + String(info.name) : '';
+  setText(els.updateLead, `Version${name} is ready. Update now to play the newest version of AquaHaven.`);
+  if (els.updateNotes) {
+    els.updateNotes.innerHTML = '';
+    const notes = Array.isArray(info.notes) ? info.notes : [];
+    notes.forEach((n) => {
+      const li = document.createElement('li');
+      li.textContent = String(n);
+      els.updateNotes.appendChild(li);
+    });
+    els.updateNotes.hidden = notes.length === 0;
+  }
+  setUpdateBusy(false);
+  if (els.updateFoot) {
+    els.updateFoot.textContent = nativeUpdater()
+      ? 'The update is installed inside the app. You do not need to install the APK again.'
+      : 'The game updates itself. You do not need to install anything.';
+  }
+  els.updateModal.hidden = false;
+}
+
+function startUpdate() {
+  if (!updateInfo || updating) return;
+  updating = true;
+  setUpdateBusy(true, 'Downloading the update…');
+  const bridge = nativeUpdater();
+  if (bridge) {
+    window.__ahUpdateProgress = (pct) => {
+      const n = clamp(Math.round(Number(pct) || 0), 0, 100);
+      if (els.updateBar) els.updateBar.style.width = n + '%';
+      if (els.updateProgressText) els.updateProgressText.textContent = n >= 100 ? 'Installing the update…' : 'Downloading ' + n + '%';
+    };
+    window.__ahUpdateFail = (msg) => {
+      updating = false;
+      setUpdateBusy(false);
+      if (els.updateLead) els.updateLead.textContent = 'The update did not finish. Check your internet connection and try again.';
+      if (els.updateBtn) els.updateBtn.textContent = 'Try again';
+      if (els.updateFoot) els.updateFoot.textContent = msg ? String(msg) : 'Your fish and tanks are safe.';
+    };
+    try { bridge.download(updateInfo.zip); }
+    catch (err) { window.__ahUpdateFail('Could not start the update.'); }
+    return;
+  }
+  applyBrowserUpdate();
+}
+
+async function applyBrowserUpdate() {
+  if (els.updateProgressText) els.updateProgressText.textContent = 'Updating the game…';
+  if (els.updateBar) els.updateBar.style.width = '70%';
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch (err) { /* the reload still fetches fresh files */ }
+  location.replace(location.pathname + '?v=' + Date.now());
+}
+
+// Hold the loading screen while we look for an update. The game starts at
+// once when there is no update, or if the check takes too long.
+function startUpdateGate() {
+  let released = false;
+  const release = () => { if (released) return; released = true; finishLoader(); };
+  const timer = setTimeout(release, UPDATE_TIMEOUT);
+  checkForUpdate((info) => {
+    clearTimeout(timer);
+    if (released) return;
+    if (info && Number(info.code) > APP_VERSION.code) {
+      released = true;
+      paintUpdateModal(info);
+    } else {
+      release();
+    }
+  });
+}
+
 function showFatal(err) {
   console.error(err);
   const loader = document.getElementById('gameLoader');
@@ -1750,6 +1888,7 @@ function bindUI() {
   els.confirmCancelBtn.addEventListener('click', () => closeModal(els.confirmModal));
   els.confirmResetBtn.addEventListener('click', resetEverything);
   els.confirmModal.addEventListener('click', (e) => { if (e.target === els.confirmModal) closeModal(els.confirmModal); });
+  if (els.updateBtn) els.updateBtn.addEventListener('click', startUpdate);
 
   // Keyboard
   window.addEventListener('keydown', (e) => {
@@ -1805,7 +1944,7 @@ function boot() {
   } else {
     updateSelectedCard();
   }
-  finishLoader();
+  startUpdateGate();
 }
 
 boot();

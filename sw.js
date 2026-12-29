@@ -1,5 +1,5 @@
 // AquaHaven service worker: keeps the app shell available offline.
-const CACHE = 'aquahaven-v12';
+const CACHE = 'aquahaven-v13';
 const SHELL = [
   './',
   './play.html',
@@ -99,17 +99,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets: serve from cache, then fill the cache from the network.
+  // Assets: use the network first so updates arrive, then fill the cache.
+  // When the phone is offline, the cached copy runs the game.
   event.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
+    fetch(req)
+      .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put(req, copy));
         }
         return res;
-      });
-    })
+      })
+      .catch(() => caches.match(req).then((hit) => hit || Response.error()))
   );
 });

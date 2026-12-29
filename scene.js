@@ -33,7 +33,7 @@ let onHomeClickCb = null;
 let waterBodyMat, waterSurfaceMat, waterSurfaceGeo, waterSurfacePositions, waterSurfaceBase;
 let causticsMat2 = null, lightShafts = [], surfaceRipples = [], rippleEmitT = 0;
 let pondSurfaceGeo = null, pondSurfacePositions = null, pondSurfaceBase = [];
-let fishScaleTex = null;
+let fishScaleTex = null, fishDetailTex = null;
 let interiorLight, ledOn = false;
 let filterProps, heaterProps, airProps, ledProps, filterBubbles, airBubbles;
 let eggGroup, eggBaseY, highlightRing, foodPoints, foodMat;
@@ -133,7 +133,7 @@ export function initScene(canvas, { onFrame, onFishClick, onHomeClick } = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.18;
   renderer.setClearColor(0x000000, 0);
 
   scene = new THREE.Scene();
@@ -479,7 +479,7 @@ function buildDirtFX() {
 function buildSandFX() {
   // Caustics layer just above the sand
   causticsMat = new THREE.MeshBasicMaterial({
-    map: makeCausticsTexture(), color: 0xbdf3ff, transparent: true, opacity: 0.2,
+    map: makeCausticsTexture(), color: 0xbdf3ff, transparent: true, opacity: 0.24,
     depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const caustics = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.36, D - 0.36), causticsMat);
@@ -489,7 +489,7 @@ function buildSandFX() {
   tankGroup.add(caustics);
   // Second, finer caustics layer that drifts the other way
   causticsMat2 = new THREE.MeshBasicMaterial({
-    map: makeCausticsTexture(), color: 0xaeeaff, transparent: true, opacity: 0.11,
+    map: makeCausticsTexture(), color: 0xaeeaff, transparent: true, opacity: 0.13,
     depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const caustics2 = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.36, D - 0.36), causticsMat2);
@@ -701,18 +701,18 @@ function buildRoomAndTank() {
   tankRoot.add(tankGroup);
 
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xbdeeff, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0,
-    clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false,
+    color: 0xbdeeff, transparent: true, opacity: 0.06, roughness: 0.025, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.025, side: THREE.DoubleSide, depthWrite: false,
   });
   const pane = (w, h, d, x, y, z, op) => {
     const m = addBox(tankGroup, w, h, d, x, y, z, glassMat.clone(), { order: 8 });
     m.material.opacity = op;
     return m;
   };
-  pane(W, H, 0.05, 0, H / 2, -D / 2, 0.04);
-  pane(W, H, 0.05, 0, H / 2, D / 2, 0.055);
-  pane(0.05, H, D, -W / 2, H / 2, 0, 0.07);
-  pane(0.05, H, D, W / 2, H / 2, 0, 0.07);
+  pane(W, H, 0.05, 0, H / 2, -D / 2, 0.035);
+  pane(W, H, 0.05, 0, H / 2, D / 2, 0.045);
+  pane(0.05, H, D, -W / 2, H / 2, 0, 0.06);
+  pane(0.05, H, D, W / 2, H / 2, 0, 0.06);
   pane(W, 0.06, D, 0, 0.04, 0, 0.06);
 
   const frameMat = std(0x0c1e27, { rough: 0.42, metal: 0.42 });
@@ -780,7 +780,7 @@ function buildRoomAndTank() {
     const sheen = new THREE.Mesh(
       new THREE.PlaneGeometry(W * 0.56, H * 0.94),
       new THREE.MeshBasicMaterial({
-        map: sheenTex, transparent: true, opacity: 0.1, depthWrite: false,
+        map: sheenTex, transparent: true, opacity: 0.13, depthWrite: false,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       })
     );
@@ -804,8 +804,10 @@ function buildRoomAndTank() {
   });
   sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping;
   sandTex.repeat.set(3, 2);
-  const sandMat = std(0xffffff, { rough: 0.95, metal: 0.0 });
+  const sandMat = std(0xffffff, { rough: 0.92, metal: 0.0 });
   sandMat.map = sandTex;
+  sandMat.bumpMap = sandTex;
+  sandMat.bumpScale = 0.014;
   addBox(tankGroup, W - 0.3, 0.42, D - 0.3, 0, 0.21, 0, sandMat, { receive: true });
 
   // Pebbles
@@ -912,7 +914,7 @@ function buildRoomAndTank() {
   });
   waterGrad.colorSpace = THREE.NoColorSpace;
   waterBodyMat = new THREE.MeshBasicMaterial({
-    color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.28, depthWrite: false, side: THREE.FrontSide,
+    color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.24, depthWrite: false, side: THREE.FrontSide,
     alphaMap: waterGrad,
   });
   const waterBody = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, waterH, D - 0.28), waterBodyMat);
@@ -965,9 +967,9 @@ function buildRoomAndTank() {
     waterSurfaceBase.push({ x: waterSurfacePositions.getX(i), z: waterSurfacePositions.getZ(i) });
   }
   waterSurfaceMat = new THREE.MeshPhysicalMaterial({
-    color: C_SURF_CLEAN.clone(), transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.0,
-    clearcoat: 1, clearcoatRoughness: 0.06, normalMap: waterNormalTex,
-    normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.5,
+    color: C_SURF_CLEAN.clone(), transparent: true, opacity: 0.32, roughness: 0.04, metalness: 0.0,
+    clearcoat: 1, clearcoatRoughness: 0.045, normalMap: waterNormalTex,
+    normalScale: new THREE.Vector2(0.68, 0.68), envMapIntensity: 1.85,
     side: THREE.DoubleSide, depthWrite: false,
   });
   const surface = new THREE.Mesh(waterSurfaceGeo, waterSurfaceMat);
@@ -1769,6 +1771,41 @@ function makeScaleTexture() {
   return t;
 }
 
+// Colour map for fish skin: soft scale edges that catch the light.
+function makeFishDetailMap() {
+  const s = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ececec';
+  ctx.fillRect(0, 0, s, s);
+  const cols = 10, rows = 10, cw = s / cols, ch = s / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const ox = (r % 2) * cw * 0.5;
+      const x = col * cw + ox, y = r * ch;
+      for (const dx of [0, -s, s]) {
+        ctx.beginPath();
+        ctx.arc(x + dx + cw / 2, y + ch * 0.15, cw * 0.62, 0.12 * Math.PI, 0.88 * Math.PI);
+        ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + dx + cw / 2, y + ch * 0.15 + 3.6, cw * 0.62, 0.16 * Math.PI, 0.84 * Math.PI);
+        ctx.strokeStyle = 'rgba(150,150,150,0.4)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(4, 2.4);
+  t.anisotropy = maxAniso();
+  return t;
+}
+
 // Round goldfish body: full at the front, slim at the tail root.
 function makeFishBodyGeometry(bx, by, bz) {
   const geo = new THREE.SphereGeometry(1, 44, 30);
@@ -1870,15 +1907,17 @@ function createFishModel(fish) {
   const bodyColor = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.025, 0.26 + (v - 0.5) * 0.06, -0.09 + (v - 0.5) * 0.05);
   const finColor = new THREE.Color(sp.finColor).offsetHSL((v - 0.5) * 0.03, 0.22, -0.08 + (v - 0.5) * 0.04);
   if (!fishScaleTex) fishScaleTex = makeScaleTexture();
+  if (!fishDetailTex) fishDetailTex = makeFishDetailMap();
   // Wet, glossy fish skin: a clear coat catches the tank light, colour stays deep and bright.
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: bodyColor, roughness: 0.3, metalness: 0.1,
-    clearcoat: 0.75, clearcoatRoughness: 0.16,
-    emissive: bodyColor.clone().multiplyScalar(0.2), emissiveIntensity: 0.55,
-    envMapIntensity: 0.85,
+    color: bodyColor, roughness: 0.27, metalness: 0.08,
+    clearcoat: 0.9, clearcoatRoughness: 0.13,
+    emissive: bodyColor.clone().multiplyScalar(0.18), emissiveIntensity: 0.5,
+    envMapIntensity: 1.0,
   });
+  bodyMat.map = fishDetailTex;
   bodyMat.bumpMap = fishScaleTex;
-  bodyMat.bumpScale = 0.026;
+  bodyMat.bumpScale = 0.03;
   const bellyCol = new THREE.Color(sp.belly).offsetHSL(0, 0.12, -0.08);
   const bellyMat = std(bellyCol, { rough: 0.34, metal: 0.06 });
   bellyMat.emissive = bellyCol.clone().multiplyScalar(0.1);
@@ -2819,7 +2858,7 @@ function updateVisuals(dt, t) {
   const dirty = clamp((70 - qualityShown) / 55, 0, 1);
   if (waterBodyMat) {
     waterBodyMat.color.copy(C_WATER_CLEAN).lerp(C_WATER_DIRTY, dirty * 0.9);
-    waterBodyMat.opacity = 0.28 + dirty * 0.34;
+    waterBodyMat.opacity = 0.24 + dirty * 0.36;
   }
   if (waterSurfaceMat) {
     waterSurfaceMat.color.copy(C_SURF_CLEAN).lerp(C_SURF_DIRTY, dirty);
@@ -2909,12 +2948,12 @@ function updateVisuals(dt, t) {
   if (causticsMat && causticsMat.map) {
     causticsMat.map.offset.x = (t * 0.03) % 1;
     causticsMat.map.offset.y = (t * 0.018) % 1;
-    causticsMat.opacity = (0.2 - dirty * 0.12) * (0.78 + 0.22 * Math.sin(t * 0.7)) * (ledOn ? 1 : 0.6);
+    causticsMat.opacity = (0.24 - dirty * 0.14) * (0.78 + 0.22 * Math.sin(t * 0.7)) * (ledOn ? 1 : 0.6);
   }
   if (causticsMat2 && causticsMat2.map) {
     causticsMat2.map.offset.x = (-t * 0.021 + 0.4) % 1;
     causticsMat2.map.offset.y = (t * 0.027 + 0.2) % 1;
-    causticsMat2.opacity = (0.11 - dirty * 0.07) * (0.72 + 0.28 * Math.sin(t * 0.95 + 1.4)) * (ledOn ? 1 : 0.6);
+    causticsMat2.opacity = (0.13 - dirty * 0.08) * (0.72 + 0.28 * Math.sin(t * 0.95 + 1.4)) * (ledOn ? 1 : 0.6);
   }
   // Floating dust
   if (dustPoints) {

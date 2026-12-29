@@ -291,6 +291,22 @@
     </div>
   </div>
 
+  <div class="modal-backdrop update-backdrop" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateTitle" hidden>
+    <div class="modal update-modal">
+      <div class="update-badge" data-icon="download"></div>
+      <span class="eyebrow">New update</span>
+      <h2 id="updateTitle">A new update is ready</h2>
+      <p class="modal-lead" id="updateLead">Version 1.2.0 is ready. Update now to play the newest version of AquaHaven.</p>
+      <ul class="update-notes" id="updateNotes" hidden></ul>
+      <div class="update-progress" id="updateProgress" hidden>
+        <div class="loader-bar"><i id="updateBar"></i></div>
+        <p id="updateProgressText">Downloading the update…</p>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" id="updateBtn" type="button">Update now</button>
+      <p class="update-foot" id="updateFoot">The update is installed inside the app. You do not need to install the APK again.</p>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
     <div class="modal confirm-modal">
       <span class="eyebrow">New game</span>
