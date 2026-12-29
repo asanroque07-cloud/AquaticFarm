@@ -133,8 +133,13 @@ function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) { /* storage can be off */ }
 }
 // Shop pictures: one image per item so players can spot each one at a glance.
+// Newer fish and snails use vector pictures; the first ten use photos.
+const FISH_SVG_IDS = new Set([
+  'comet', 'shubunkin', 'ryukin', 'pearlscale', 'moor', 'lionhead', 'platy', 'molly', 'swordtail', 'danio',
+  'cherrybarb', 'rasbora', 'corydoras', 'pleco', 'ram', 'gourami', 'clownloach', 'discus', 'snail', 'nerite',
+]);
 const SHOP_PIC = {
-  fish: (id) => `assets/shop/fish-${id}.jpg`,
+  fish: (id) => `assets/shop/fish-${id}.${FISH_SVG_IDS.has(id) ? 'svg' : 'jpg'}`,
   tank: (id) => `assets/shop/tank-${id}.jpg`,
   gear: (id) => `assets/shop/gear-${id}.jpg`,
   food: (id) => `assets/shop/food-${id}.jpg`,
@@ -459,18 +464,24 @@ function renderPanel(preserveScroll = true) {
   els.panelBody.scrollTop = preserveScroll ? y : 0;
 }
 
-function renderFishTab() {
-  const items = SPECIES_ORDER.map((id) => {
-    const sp = SPECIES[id];
-    const block = fishBuyBlock(sp);
-    const tag = sp.temp === 'tropical' ? '<span class="tag tropical">Tropical</span>' : '<span class="tag cold">Coldwater</span>';
-    const note = block ? `<div class="item-note">${icon('info')}<span>${block}</span></div>` : '';
-    const btn = block
-      ? `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`
-      : `<button class="btn btn-buy btn-item" type="button" data-action="buy-fish" data-id="${id}">Buy</button>`;
-    const rarity = `<span class="tag ${RARITY_CLASS[sp.rarity] || 'cold'}">${sp.rarity}</span>`;
-    const growthChip = sp.growthRate >= 1 ? 'Grows fast' : sp.growthRate >= 0.78 ? 'Grows steady' : 'Grows slow';
-    return `<article class="item">
+const FISH_GROUPS = [
+  { id: 'cold', title: 'Goldfish & coldwater', sub: 'Hardy fish that need no heater.' },
+  { id: 'tropical', title: 'Tropical fish', sub: 'Each home needs a Tank Heater for these fish.' },
+  { id: 'crew', title: 'Clean-up crew', sub: 'Snails and janitor fish slow down dirt in their home.' },
+];
+function speciesGroup(sp) { return sp.cleaner ? 'crew' : sp.temp === 'tropical' ? 'tropical' : 'cold'; }
+
+function fishShopCard(id) {
+  const sp = SPECIES[id];
+  const block = fishBuyBlock(sp);
+  const tag = sp.temp === 'tropical' ? '<span class="tag tropical">Tropical</span>' : '<span class="tag cold">Coldwater</span>';
+  const note = block ? `<div class="item-note">${icon('info')}<span>${block}</span></div>` : '';
+  const btn = block
+    ? `<button class="btn btn-buy btn-item" type="button" disabled>Buy</button>`
+    : `<button class="btn btn-buy btn-item" type="button" data-action="buy-fish" data-id="${id}">Buy</button>`;
+  const rarity = `<span class="tag ${RARITY_CLASS[sp.rarity] || 'cold'}">${sp.rarity}</span>`;
+  const growthChip = sp.growthRate >= 1 ? 'Grows fast' : sp.growthRate >= 0.78 ? 'Grows steady' : 'Grows slow';
+  return `<article class="item">
       ${itemPic(SHOP_PIC.fish(id), sp.name)}
       <div class="item-main">
         <div class="item-title"><h3>${sp.name}</h3>${rarity}${tag}</div>
@@ -478,6 +489,7 @@ function renderFishTab() {
         <div class="chips">
           <span class="chip">${sp.space} L</span>
           ${sp.pondOnly ? '<span class="chip"><b>Pond only</b></span>' : ''}
+          ${sp.cleaner ? `<span class="chip"><b>Cleans water</b></span>` : ''}
           <span class="chip">${growthChip}</span>
           <span class="chip">Eggs hatch in <b>${fmtTime(sp.hatchTime)}</b></span>
           <span class="chip">Adult sells <b>${fmtMoney(sp.adultValue)}</b></span>
@@ -486,9 +498,16 @@ function renderFishTab() {
       </div>
       <div class="item-side"><span class="item-price">${fmtMoney(sp.price)}</span>${btn}</div>
     </article>`;
-  }).join('');
+}
+
+function renderFishTab() {
   const td = panelTank();
-  return heading('Fish for sale', `Pick a fish for ${td.name}. Each fish reserves its full adult space.`, `${td.fish.length}/${tankDefOf(td).maxFish}`) + `<div class="item-list">${items}</div>`;
+  const blocks = FISH_GROUPS.map((grp) => {
+    const ids = SPECIES_ORDER.filter((id) => speciesGroup(SPECIES[id]) === grp.id);
+    if (!ids.length) return '';
+    return `<h3 class="section-title">${grp.title}</h3><p class="section-sub">${grp.sub}</p><div class="item-list">${ids.map(fishShopCard).join('')}</div>`;
+  }).join('');
+  return heading('Fish for sale', `Pick a fish for ${td.name}. Each fish reserves its full adult space.`, `${td.fish.length}/${tankDefOf(td).maxFish}`) + blocks;
 }
 
 function renderTanksTab() {
@@ -1155,6 +1174,7 @@ function showCurrentTank() {
 const TONE_HEX = {
   orange: 0xff9a4d, gold: 0xffd166, violet: 0xa98cff, cyan: 0x62d9ff,
   sky: 0x45b8ff, pink: 0xff7ab5, teal: 0x37d6c4, amber: 0xffc56d,
+  red: 0xff6b6b, blue: 0x5b8cff, green: 0x58d68d, silver: 0xc7d3da, slate: 0x8fa3b5,
 };
 function syncRoomHomes() {
   if (!sceneReady || !state) return;
@@ -1191,6 +1211,10 @@ function simulate(dt, offline = false) {
     let delta = -load * (tank.gear.filter ? 0.32 : 1) * Math.sqrt(60 / cap) * waterMult;
     if (tank.gear.airpump) delta += (tank.water < 50 ? 0.55 : 0.16) * waterMult;
     if (tank.gear.filter && tank.water < 55) delta += 0.10 * waterMult;
+    // Clean-up crew: snails and janitor fish eat algae and scraps, so water stays clean longer.
+    let cleaner = 0;
+    for (const f of tank.fish) cleaner += SPECIES[f.species].cleaner || 0;
+    if (cleaner > 0) delta += Math.min(1.6, cleaner) * 0.045 * waterMult;
     // While you are away the water gets dirty, but it never drains a tank completely.
     tank.water = clamp(tank.water + delta * dt, offline ? 22 : 0, 100);
 

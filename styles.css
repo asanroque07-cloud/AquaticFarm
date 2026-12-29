@@ -429,6 +429,11 @@ h1, h2, h3, p { margin: 0; }
 .item-icon.tone-pink, .fish-avatar.tone-pink, .group-icon.tone-pink { background: rgba(255, 110, 170, 0.15); color: #ff9ec8; }
 .item-icon.tone-teal, .fish-avatar.tone-teal, .group-icon.tone-teal { background: rgba(55, 214, 196, 0.14); color: #74ebdd; }
 .item-icon.tone-amber, .fish-avatar.tone-amber, .group-icon.tone-amber { background: rgba(255, 197, 109, 0.15); color: #ffd189; }
+.item-icon.tone-red, .fish-avatar.tone-red, .group-icon.tone-red { background: rgba(255, 107, 107, 0.16); color: #ff9d9d; }
+.item-icon.tone-blue, .fish-avatar.tone-blue, .group-icon.tone-blue { background: rgba(91, 140, 255, 0.18); color: #9db8ff; }
+.item-icon.tone-green, .fish-avatar.tone-green, .group-icon.tone-green { background: rgba(88, 214, 141, 0.15); color: #8ee8b4; }
+.item-icon.tone-silver, .fish-avatar.tone-silver, .group-icon.tone-silver { background: rgba(199, 211, 218, 0.14); color: #dfe9ef; }
+.item-icon.tone-slate, .fish-avatar.tone-slate, .group-icon.tone-slate { background: rgba(143, 163, 181, 0.16); color: #b9c9d8; }
 .item-main { min-width: 0; }
 .item-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 3px; }
 .item-title h3 { font-size: 13.5px; font-weight: 800; letter-spacing: -0.1px; color: #f2fbfd; }
@@ -765,7 +770,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .item:hover, .fish-row:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22); }
 .item { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
-.item-icon, .fish-avatar, .group-icon, .item-icon.tone-orange, .item-icon.tone-gold, .item-icon.tone-cyan, .item-icon.tone-teal, .item-icon.tone-amber, .item-icon.tone-sky, .item-icon.tone-violet, .item-icon.tone-pink {
+.item-icon, .fish-avatar, .group-icon, .item-icon.tone-orange, .item-icon.tone-gold, .item-icon.tone-cyan, .item-icon.tone-teal, .item-icon.tone-amber, .item-icon.tone-sky, .item-icon.tone-violet, .item-icon.tone-pink, .item-icon.tone-red, .item-icon.tone-blue, .item-icon.tone-green, .item-icon.tone-silver, .item-icon.tone-slate {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -6px 12px rgba(0, 0, 0, 0.14);
 }
 .btn-primary {

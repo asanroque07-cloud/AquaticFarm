@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
+      <stop offset="0" stop-color="#1b6478"/>
+      <stop offset="0.5" stop-color="#0d3d52"/>
+      <stop offset="1" stop-color="#051f2e"/>
+    </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bff3ff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#bff3ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff7a3a" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ff7a3a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="body" cx="38%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#808080"/>
+      <stop offset="0.45" stop-color="
+  <defs>
+    <linearGradient id="finG" x1="1" y1="0" x2="0" y2="0.4">
+      <stop offset="0" stop-color="#ff7a3a"/>
+      <stop offset="1" stop-color="#ff9f71"/>
+    </linearGradient>
+    <clipPath id="bodyClip"><ellipse cx="132" cy="136" rx="66" ry="51.15570934256054"/></clipPath>
+  </defs>
+  <ellipse cx="118.8" cy="144" rx="102.3" ry="74.17577854671278" fill="url(#glow)"/>
+  <path d="M77.88,136 C56.81999999999999,122.315 38.099999999999994,98.85499999999999 31.07999999999999,100.81 C45.12,122.315 52.139999999999986,132.09 52.139999999999986,136 C52.139999999999986,139.91 45.12,149.685 31.07999999999999,171.19 C38.099999999999994,173.145 56.81999999999999,149.685 77.88,136 Z" fill="url(#finG)" opacity="0.94"/>
+  <path d="M108.9,93.02920415224915 C122.1,59.02920415224915 155.1,63.02920415224915 165,96.09854671280277 Z" fill="url(#finG)" opacity="0.92"/>
+  <path d="M112.2,176.92456747404844 C125.4,200.92456747404844 145.2,196.92456747404844 150.48,173.8552249134948 Z" fill="url(#finG)" opacity="0.86"/>
+  <ellipse cx="132" cy="136" rx="66" ry="51.15570934256054" fill="url(#body)"/>
+  <g clip-path="url(#bodyClip)"><ellipse cx="102.3" cy="124.7" rx="19.8" ry="23.0" fill="#1c1f26" opacity="0.92"/><ellipse cx="124.7" cy="148.3" rx="19.8" ry="23.0" fill="#1c1f26" opacity="0.92"/><ellipse cx="147.2" cy="124.7" rx="19.8" ry="23.0" fill="#1c1f26" opacity="0.92"/></g>
+  <ellipse cx="132" cy="167.71653979238755" rx="54.12" ry="17.392941176470586" fill="#ffe0a8" opacity="0.55"/>
+  <ellipse cx="122.76" cy="112.46837370242216" rx="39.6" ry="12.277370242214529" fill="#ffffff" opacity="0.26"/>
+  <path d="M135.3,151.34671280276817 C115.5,173.02006920415224 104.28,176.46228373702422 106.92,157.48539792387544 C118.8,151.34671280276817 128.7,147.25425605536333 135.3,151.34671280276817 Z" fill="#ff7a3a" opacity="0.78"/>
+  <path d="M165,141.11557093425606 Q171.6,150.32359861591695 187.44,146.2311418685121" stroke="#a6681e" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.75"/>
+  <path d="M188.76,149.30048442906573 Q194.7,151.34671280276817 194.7,155.439169550173" stroke="#b37020" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="168.96" cy="125.76885813148789" r="13" fill="#fff3d6"/>
+    <circle cx="168.96" cy="125.76885813148789" r="9" fill="#101319"/>
+    <circle cx="171.66" cy="122.61885813148788" r="2.88" fill="#ffffff"/>"/>
+      <stop offset="1" stop-color="#000000"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <polygon points="58,0 112,0 168,256 84,256" fill="url(#ray)" opacity="0.55"/>
+  <polygon points="150,0 186,0 236,256 196,256" fill="url(#ray)" opacity="0.32"/>
+  <circle cx="128" cy="134" r="104" fill="url(#glow)"/>
+  
+  <defs>
+    <linearGradient id="finG" x1="1" y1="0" x2="0" y2="0.4">
+      <stop offset="0" stop-color="#ff7a3a"/>
+      <stop offset="1" stop-color="#ff9f71"/>
+    </linearGradient>
+    <clipPath id="bodyClip"><ellipse cx="132" cy="136" rx="66" ry="51.15570934256054"/></clipPath>
+  </defs>
+  <ellipse cx="118.8" cy="144" rx="102.3" ry="74.17577854671278" fill="url(#glow)"/>
+  <path d="M77.88,136 C56.81999999999999,122.315 38.099999999999994,98.85499999999999 31.07999999999999,100.81 C45.12,122.315 52.139999999999986,132.09 52.139999999999986,136 C52.139999999999986,139.91 45.12,149.685 31.07999999999999,171.19 C38.099999999999994,173.145 56.81999999999999,149.685 77.88,136 Z" fill="url(#finG)" opacity="0.94"/>
+  <path d="M108.9,93.02920415224915 C122.1,59.02920415224915 155.1,63.02920415224915 165,96.09854671280277 Z" fill="url(#finG)" opacity="0.92"/>
+  <path d="M112.2,176.92456747404844 C125.4,200.92456747404844 145.2,196.92456747404844 150.48,173.8552249134948 Z" fill="url(#finG)" opacity="0.86"/>
+  <ellipse cx="132" cy="136" rx="66" ry="51.15570934256054" fill="url(#body)"/>
+  <g clip-path="url(#bodyClip)"><ellipse cx="102.3" cy="124.7" rx="19.8" ry="23.0" fill="#1c1f26" opacity="0.92"/><ellipse cx="124.7" cy="148.3" rx="19.8" ry="23.0" fill="#1c1f26" opacity="0.92"/><ellipse cx="147.2" cy="124.7" rx="19.8" ry="23.0" fill="#1c1f26" opacity="0.92"/></g>
+  <ellipse cx="132" cy="167.71653979238755" rx="54.12" ry="17.392941176470586" fill="#ffe0a8" opacity="0.55"/>
+  <ellipse cx="122.76" cy="112.46837370242216" rx="39.6" ry="12.277370242214529" fill="#ffffff" opacity="0.26"/>
+  <path d="M135.3,151.34671280276817 C115.5,173.02006920415224 104.28,176.46228373702422 106.92,157.48539792387544 C118.8,151.34671280276817 128.7,147.25425605536333 135.3,151.34671280276817 Z" fill="#ff7a3a" opacity="0.78"/>
+  <path d="M165,141.11557093425606 Q171.6,150.32359861591695 187.44,146.2311418685121" stroke="#a6681e" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.75"/>
+  <path d="M188.76,149.30048442906573 Q194.7,151.34671280276817 194.7,155.439169550173" stroke="#b37020" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="168.96" cy="125.76885813148789" r="13" fill="#fff3d6"/>
+    <circle cx="168.96" cy="125.76885813148789" r="9" fill="#101319"/>
+    <circle cx="171.66" cy="122.61885813148788" r="2.88" fill="#ffffff"/>
+  <g fill="#d8f6ff" opacity="0.5">
+    <circle cx="52" cy="72" r="3"/><circle cx="206" cy="58" r="2.4"/><circle cx="216" cy="186" r="3.4"/>
+    <circle cx="40" cy="188" r="2.2"/><circle cx="188" cy="222" r="2"/>
+  </g>
+</svg>
