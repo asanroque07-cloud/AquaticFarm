@@ -1,5 +1,5 @@
 // AquaHaven service worker: keeps the app shell available offline.
-const CACHE = 'aquahaven-v11';
+const CACHE = 'aquahaven-v12';
 const SHELL = [
   './',
   './play.html',
@@ -30,6 +30,26 @@ const SHELL = [
   './assets/shop/fish-neon.jpg',
   './assets/shop/fish-guppy.jpg',
   './assets/shop/fish-arowana.jpg',
+  './assets/shop/fish-comet.svg',
+  './assets/shop/fish-shubunkin.svg',
+  './assets/shop/fish-ryukin.svg',
+  './assets/shop/fish-pearlscale.svg',
+  './assets/shop/fish-moor.svg',
+  './assets/shop/fish-lionhead.svg',
+  './assets/shop/fish-platy.svg',
+  './assets/shop/fish-molly.svg',
+  './assets/shop/fish-swordtail.svg',
+  './assets/shop/fish-danio.svg',
+  './assets/shop/fish-cherrybarb.svg',
+  './assets/shop/fish-rasbora.svg',
+  './assets/shop/fish-corydoras.svg',
+  './assets/shop/fish-pleco.svg',
+  './assets/shop/fish-ram.svg',
+  './assets/shop/fish-gourami.svg',
+  './assets/shop/fish-clownloach.svg',
+  './assets/shop/fish-discus.svg',
+  './assets/shop/fish-snail.svg',
+  './assets/shop/fish-nerite.svg',
   './assets/shop/tank-starter.jpg',
   './assets/shop/tank-community.jpg',
   './assets/shop/tank-showcase.jpg',

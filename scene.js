@@ -8,7 +8,8 @@ const WATER = 3.5;                     // water surface (tank local Y)
 const ROOT_Y = -0.55;                  // tank group height in the room at scale 1
 const FLOOR_Y = -3.35;                 // room floor height
 const TANK_FLOOR_LOCAL = 2.8;          // bottom of the cabinet or pond base in tank space
-const FISH_VIS = 1.35;                 // draw fish a little bigger so they are easy to see
+const FISH_VIS = 1.4;                  // draw fish a little bigger so they are easy to see
+const FISH_TANK_GROW = 0.42;           // fish grow with big tanks, so they stay big on screen in any home
 const TAU = Math.PI * 2;
 
 let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
@@ -51,9 +52,9 @@ let dustPoints = null, dustData = [];
 let perfAcc = 0, perfFrames = 0, qualityScale = 1;
 let dirtLayers = [], dirtPoints = null, dirtSpecks = [], pondScumMat = null, pondScum = null;
 const REALISM = {
-  low: { pixelRatio: 1, shadows: false, shadowSize: 512 },
-  medium: { pixelRatio: 1.75, shadows: true, shadowSize: 2048 },
-  high: { pixelRatio: 2.5, shadows: true, shadowSize: 4096 },
+  low: { pixelRatio: 1.25, shadows: false, shadowSize: 512 },
+  medium: { pixelRatio: 2, shadows: true, shadowSize: 2048 },
+  high: { pixelRatio: 3, shadows: true, shadowSize: 4096 },
 };
 
 const cam = { az: 0.38, el: 0.17, zoom: 1, azT: 0.38, elT: 0.17, zoomT: 1, target: new THREE.Vector3(0, 0.8, 0) };
@@ -183,7 +184,7 @@ function trackPerf(rawDt) {
   perfAcc = 0;
   perfFrames = 0;
   let next = qualityScale;
-  if (avg > 0.03 && qualityScale > 0.55) next = Math.max(0.55, qualityScale - 0.1);
+  if (avg > 0.03 && qualityScale > 0.6) next = Math.max(0.6, qualityScale - 0.1);
   else if (avg < 0.0185 && qualityScale < 1) next = Math.min(1, qualityScale + 0.05);
   if (Math.abs(next - qualityScale) > 0.01) {
     qualityScale = next;
@@ -700,19 +701,19 @@ function buildRoomAndTank() {
   tankRoot.add(tankGroup);
 
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xa7e6ff, transparent: true, opacity: 0.085, roughness: 0.04, metalness: 0,
-    clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false,
+    color: 0xbdeeff, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false,
   });
   const pane = (w, h, d, x, y, z, op) => {
     const m = addBox(tankGroup, w, h, d, x, y, z, glassMat.clone(), { order: 8 });
     m.material.opacity = op;
     return m;
   };
-  pane(W, H, 0.05, 0, H / 2, -D / 2, 0.05);
-  pane(W, H, 0.05, 0, H / 2, D / 2, 0.075);
-  pane(0.05, H, D, -W / 2, H / 2, 0, 0.085);
-  pane(0.05, H, D, W / 2, H / 2, 0, 0.085);
-  pane(W, 0.06, D, 0, 0.04, 0, 0.07);
+  pane(W, H, 0.05, 0, H / 2, -D / 2, 0.04);
+  pane(W, H, 0.05, 0, H / 2, D / 2, 0.055);
+  pane(0.05, H, D, -W / 2, H / 2, 0, 0.07);
+  pane(0.05, H, D, W / 2, H / 2, 0, 0.07);
+  pane(W, 0.06, D, 0, 0.04, 0, 0.06);
 
   const frameMat = std(0x0c1e27, { rough: 0.42, metal: 0.42 });
   frameMatRef = frameMat;
@@ -753,7 +754,7 @@ function buildRoomAndTank() {
   // Subtle glowing glass edges
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(W + 0.01, H - 0.05, D + 0.01)),
-    new THREE.LineBasicMaterial({ color: 0xbbeeff, transparent: true, opacity: 0.16, depthWrite: false })
+    new THREE.LineBasicMaterial({ color: 0xbbeeff, transparent: true, opacity: 0.24, depthWrite: false })
   );
   edges.position.y = H / 2;
   edges.renderOrder = 8;
@@ -779,7 +780,7 @@ function buildRoomAndTank() {
     const sheen = new THREE.Mesh(
       new THREE.PlaneGeometry(W * 0.56, H * 0.94),
       new THREE.MeshBasicMaterial({
-        map: sheenTex, transparent: true, opacity: 0.13, depthWrite: false,
+        map: sheenTex, transparent: true, opacity: 0.1, depthWrite: false,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       })
     );
@@ -911,7 +912,7 @@ function buildRoomAndTank() {
   });
   waterGrad.colorSpace = THREE.NoColorSpace;
   waterBodyMat = new THREE.MeshBasicMaterial({
-    color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.36, depthWrite: false, side: THREE.FrontSide,
+    color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.28, depthWrite: false, side: THREE.FrontSide,
     alphaMap: waterGrad,
   });
   const waterBody = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, waterH, D - 0.28), waterBodyMat);
@@ -977,7 +978,7 @@ function buildRoomAndTank() {
   buildSandFX();
 
   // Interior light
-  interiorLight = new THREE.PointLight(0xcdefff, 38, 15, 2);
+  interiorLight = new THREE.PointLight(0xeaf7ff, 12, 16, 2);
   interiorLight.position.set(0, 3.05, 0.55);
   tankRoot.add(interiorLight);
 
@@ -1105,7 +1106,7 @@ function buildRack() {
     addBox(rackGroup, spanW - 0.2, 0.14, RACK.d + 0.5, cx, y - 0.07, RACK.z - 0.08, wood, { cast: true, receive: true });
   }
   // A soft warm lamp so the shelf tanks read well in the dark room
-  const lamp = new THREE.PointLight(0xfff0dc, 15, 10, 2);
+  const lamp = new THREE.PointLight(0xfff0dc, 8, 10, 2);
   lamp.position.set(cx, 2.6, RACK.z + 1.9);
   rackGroup.add(lamp);
   roomHomesGroup = new THREE.Group();
@@ -1126,8 +1127,8 @@ function addMiniFish(parent, color, x, y, z, sc = 1) {
   const g = new THREE.Group();
   // Shelf homes sit in dim light, so the little fish carry their own warm colour.
   const mat = new THREE.MeshStandardMaterial({
-    color, roughness: 0.5, metalness: 0.03, envMapIntensity: 0.35,
-    emissive: new THREE.Color(color), emissiveIntensity: 0.5,
+    color, roughness: 0.5, metalness: 0.03, envMapIntensity: 0.25,
+    emissive: new THREE.Color(color), emissiveIntensity: 0.85,
   });
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mat);
   body.scale.set(0.21, 0.125, 0.09);
@@ -1785,8 +1786,78 @@ function makeFishBodyGeometry(bx, by, bz) {
   return geo;
 }
 
+/* Snail: soft foot, head with eye stalks, and a glossy spiral shell. */
+function createSnailModel(fish, sp) {
+  const root = new THREE.Group();
+  root.userData.fishId = fish.id;
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+  const v = fish.variant ?? 0.5;
+  const bodyCol = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.03, 0.1, 0);
+  const shellCol = new THREE.Color(sp.shellColor ?? sp.finColor).offsetHSL((v - 0.5) * 0.05, 0.1, -0.02 + (v - 0.5) * 0.05);
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color: bodyCol, roughness: 0.4, metalness: 0.04, clearcoat: 0.7, clearcoatRoughness: 0.25,
+    emissive: bodyCol.clone().multiplyScalar(0.28), emissiveIntensity: 0.6, envMapIntensity: 1.1,
+  });
+  const shellMat = new THREE.MeshPhysicalMaterial({
+    color: shellCol, roughness: 0.18, metalness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08,
+    emissive: shellCol.clone().multiplyScalar(0.32), emissiveIntensity: 0.65, envMapIntensity: 1.4,
+  });
+  const shellDark = std(shellCol.clone().offsetHSL(0, 0, -0.12), { rough: 0.24, metal: 0.2 });
+  shellDark.emissive = shellCol.clone().multiplyScalar(0.18);
+  shellDark.emissiveIntensity = 0.5;
+
+  // Foot and head
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), bodyMat);
+  foot.scale.set(0.34, 0.085, 0.2);
+  foot.position.set(0.06, 0.075, 0);
+  foot.castShadow = true;
+  bodyGroup.add(foot);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), bodyMat);
+  head.scale.set(0.13, 0.105, 0.115);
+  head.position.set(0.34, 0.125, 0);
+  bodyGroup.add(head);
+  // Eye stalks
+  const tentacles = [];
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x14171c });
+  for (const side of [-1, 1]) {
+    const t = new THREE.Group();
+    t.position.set(0.4, 0.17, side * 0.06);
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 0.24, 6), bodyMat);
+    stalk.rotation.z = -0.85;
+    stalk.position.set(0.07, 0.07, 0);
+    t.add(stalk);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), eyeMat);
+    eye.position.set(0.16, 0.14, 0);
+    t.add(eye);
+    bodyGroup.add(t);
+    tentacles.push(t);
+  }
+  // Shell: round whorl with rings on both sides so the spiral reads from any angle
+  const shell = new THREE.Group();
+  shell.position.set(-0.08, 0.35, 0);
+  bodyGroup.add(shell);
+  const shellBall = new THREE.Mesh(new THREE.SphereGeometry(0.29, 22, 16), shellMat);
+  shellBall.scale.set(1, 1, 0.86);
+  shellBall.castShadow = true;
+  shell.add(shellBall);
+  const rings = [[0.22, 0.05, -0.1, 0.01, 0.1], [0.14, 0.048, -0.02, 0.005, 0.16], [0.066, 0.042, 0.03, 0, 0.2]];
+  for (const side of [-1, 1]) {
+    for (const [r, tube, x, y, z] of rings) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 10, 26), side > 0 ? shellDark : shellMat);
+      ring.position.set(x, y, side * z);
+      ring.scale.z = 0.7;
+      shell.add(ring);
+    }
+  }
+  const tailRoot = new THREE.Group();
+  bodyGroup.add(tailRoot);
+  return { root, bodyGroup, tailRoot, dorsal: null, anal: null, pects: [], tailLobes: [], tentacles, snail: true };
+}
+
 function createFishModel(fish) {
   const sp = SPECIES[fish.species];
+  if (sp.snail) return createSnailModel(fish, sp);
   const v = fish.variant ?? 0.5;
   const [bx, by, bz] = sp.bodyScale;
 
@@ -1795,27 +1866,32 @@ function createFishModel(fish) {
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const bodyColor = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.025, 0.11 + (v - 0.5) * 0.06, -0.012 + (v - 0.5) * 0.05);
-  const finColor = new THREE.Color(sp.finColor).offsetHSL((v - 0.5) * 0.03, 0.1, -0.03 + (v - 0.5) * 0.04);
+  // Strong, bright colour: the fish must pop against the blue water.
+  const bodyColor = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.025, 0.26 + (v - 0.5) * 0.06, -0.09 + (v - 0.5) * 0.05);
+  const finColor = new THREE.Color(sp.finColor).offsetHSL((v - 0.5) * 0.03, 0.22, -0.08 + (v - 0.5) * 0.04);
   if (!fishScaleTex) fishScaleTex = makeScaleTexture();
-  // Wet, glossy fish skin: a clear coat catches the tank light.
+  // Wet, glossy fish skin: a clear coat catches the tank light, colour stays deep and bright.
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: bodyColor, roughness: 0.3, metalness: 0.14,
-    clearcoat: 0.9, clearcoatRoughness: 0.2,
-    emissive: bodyColor.clone().multiplyScalar(0.18), emissiveIntensity: 0.5,
-    envMapIntensity: 1.6,
+    color: bodyColor, roughness: 0.3, metalness: 0.1,
+    clearcoat: 0.75, clearcoatRoughness: 0.16,
+    emissive: bodyColor.clone().multiplyScalar(0.2), emissiveIntensity: 0.55,
+    envMapIntensity: 0.85,
   });
   bodyMat.bumpMap = fishScaleTex;
-  bodyMat.bumpScale = 0.028;
-  const bellyMat = std(sp.belly, { rough: 0.32, metal: 0.06 });
-  bellyMat.envMapIntensity = 1.25;
+  bodyMat.bumpScale = 0.026;
+  const bellyCol = new THREE.Color(sp.belly).offsetHSL(0, 0.12, -0.08);
+  const bellyMat = std(bellyCol, { rough: 0.34, metal: 0.06 });
+  bellyMat.emissive = bellyCol.clone().multiplyScalar(0.1);
+  bellyMat.emissiveIntensity = 0.5;
+  bellyMat.envMapIntensity = 0.85;
   const finMat = new THREE.MeshStandardMaterial({
-    color: finColor, roughness: 0.44, metalness: 0.06, side: THREE.DoubleSide, transparent: true, opacity: 0.93,
-    envMapIntensity: 1.2,
+    color: finColor, roughness: 0.42, metalness: 0.06, side: THREE.DoubleSide, transparent: true, opacity: 0.95,
+    emissive: finColor.clone().multiplyScalar(0.13), emissiveIntensity: 0.5, envMapIntensity: 0.9,
   });
   const finMat2 = new THREE.MeshStandardMaterial({
-    color: finColor.clone().offsetHSL(0, -0.04, 0.1), roughness: 0.44, metalness: 0.06,
-    side: THREE.DoubleSide, transparent: true, opacity: 0.9, envMapIntensity: 1.2,
+    color: finColor.clone().offsetHSL(0, -0.04, 0.1), roughness: 0.42, metalness: 0.06,
+    side: THREE.DoubleSide, transparent: true, opacity: 0.92,
+    emissive: finColor.clone().multiplyScalar(0.11), emissiveIntensity: 0.5, envMapIntensity: 0.9,
   });
 
   // Body + belly
@@ -1832,16 +1908,19 @@ function createFishModel(fish) {
   const eyeMat = std(0x0a0c11, { rough: 0.16, metal: 0.1 });
   const irisMat = std(new THREE.Color(sp.belly).offsetHSL(0, 0, 0.04), { rough: 0.3, metal: 0.08 });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  // Black Moor has big telescope eyes that bulge out from the head.
+  const eyeK = sp.telescope ? 1.7 : 1;
+  const eyeOut = sp.telescope ? 0.26 : 0;
   for (const side of [-1, 1]) {
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 12), irisMat);
-    iris.position.set(bx * 0.58, by * 0.16, side * bz * 0.78);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.078 * eyeK, 14, 12), irisMat);
+    iris.position.set(bx * 0.58, by * 0.16, side * bz * (0.78 + eyeOut));
     iris.scale.set(1, 1, 0.72);
     bodyGroup.add(iris);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), eyeMat);
-    eye.position.set(bx * 0.62, by * 0.16, side * bz * 0.825);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052 * eyeK, 12, 10), eyeMat);
+    eye.position.set(bx * 0.62, by * 0.16, side * bz * (0.825 + eyeOut * 1.08));
     bodyGroup.add(eye);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), glintMat);
-    glint.position.set(bx * 0.62 + 0.02, by * 0.16 + 0.022, side * (bz * 0.825 + 0.04));
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017 * eyeK, 8, 6), glintMat);
+    glint.position.set(bx * 0.62 + 0.02, by * 0.16 + 0.022 * eyeK, side * (bz * (0.825 + eyeOut * 1.08) + 0.04 * eyeK));
     bodyGroup.add(glint);
   }
 
@@ -1991,6 +2070,12 @@ function createFishModel(fish) {
 /* ------------------------------------------------------------------ */
 /* Fish runtime                                                        */
 /* ------------------------------------------------------------------ */
+// Fish grow with the tank, so a fish stays a big, clear size in a small tank or a big one.
+function fishVis() {
+  if (!tankRoot) return FISH_VIS;
+  const sx = (tankRoot.scale.x + tankRoot.scale.z) / 2;
+  return FISH_VIS * (1 + FISH_TANK_GROW * (sx - 1));
+}
 function getBounds() {
   const sx = tankRoot ? tankRoot.scale.x : 1;
   const sy = tankRoot ? tankRoot.scale.y : 1;
@@ -2000,9 +2085,10 @@ function getBounds() {
     // Round swimming zone inside the pond rim. Fish stay near the top so you can see them.
     const rx = 3.9 * 0.74 * sx, rz = 3.9 * 0.74 * sz;
     const surface = base + WATER * sy;
-    return { pond: true, rx, rz, x: rx, zMin: -rz, zMax: rz, yMin: surface - 1.95, yMax: surface - 0.06 };
+    return { pond: true, rx, rz, x: rx, zMin: -rz, zMax: rz, yMin: surface - 1.95 * sy, yMax: surface - 0.46 * sy };
   }
-  return { x: 2.85 * sx, zMin: -0.78 * sz, zMax: 1.18 * sz, yMin: base + 1.35 * sy, yMax: base + 3.3 * sy };
+  // Leave room for the fish body below the water line, so big fish never stick out of the water.
+  return { x: 2.85 * sx, zMin: -0.78 * sz, zMax: 1.18 * sz, yMin: base + 1.3 * sy, yMax: base + (WATER - 0.68) * sy };
 }
 // Random point in the swimming zone, scaled by margin (0..1).
 function randomXZ(b, margin) {
@@ -2014,13 +2100,27 @@ function randomXZ(b, margin) {
 }
 function pickTarget(rt, high) {
   const b = getBounds();
+  const sp = rt.fish ? SPECIES[rt.fish.species] : null;
+  const bottom = !!(sp && sp.bottom);
   let tx = 0, ty = 1.8, tz = 0.2;
   for (let i = 0; i < 8; i++) {
     [tx, tz] = randomXZ(b, b.pond ? 0.94 : 1);
-    ty = high ? rand(2.5, b.yMax - 0.05) : rand(b.yMin + 0.1, b.yMax);
+    // Bottom dwellers (pleco, cory, loach) stay near the sand.
+    ty = high ? rand(2.5, b.yMax - 0.05)
+      : bottom ? rand(b.yMin + 0.05, b.yMin + (b.yMax - b.yMin) * 0.42)
+        : rand(b.yMin + 0.1, b.yMax);
     if (Math.hypot(tx - rt.pos.x, ty - rt.pos.y, tz - rt.pos.z) > 1.25) break;
   }
   rt.target.set(tx, ty, tz);
+}
+function pickSnailTarget(rt) {
+  const b = getBounds();
+  if (b.pond) {
+    const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 0.86;
+    rt.target.set(Math.cos(a) * r * b.rx, 0, Math.sin(a) * r * b.rz);
+  } else {
+    rt.target.set(rand(-b.x + 0.5, b.x - 0.5), 0, rand(b.zMin + 0.35, b.zMax - 0.35));
+  }
 }
 export function addFish(fish, opts = {}) {
   if (!tankRoot) return;
@@ -2055,7 +2155,7 @@ export function addFish(fish, opts = {}) {
   rt.root.position.copy(rt.pos);
   rt.root.rotation.order = 'YXZ';
   const intro = opts.spawn ? 0 : 1;
-  rt.root.scale.setScalar(SPECIES[fish.species].baseScale * stageScale(fish.growth) * intro * FISH_VIS);
+  rt.root.scale.setScalar(SPECIES[fish.species].baseScale * stageScale(fish.growth) * intro * fishVis());
   fishRt.set(fish.id, rt);
 }
 export function removeFish(id) {
@@ -2071,10 +2171,65 @@ export function clearFish() {
   if (foodPoints) foodPoints.geometry.setDrawRange(0, 0);
 }
 
+// Snails crawl slowly along the sand or pond floor and wiggle their eye stalks.
+function updateSnail(rt, dt, t) {
+  const sp = SPECIES[rt.fish.species];
+  const b = getBounds();
+  let dx = rt.target.x - rt.pos.x, dz = rt.target.z - rt.pos.z;
+  let dist = Math.hypot(dx, dz);
+  if (dist < 0.3) {
+    pickSnailTarget(rt);
+    dx = rt.target.x - rt.pos.x; dz = rt.target.z - rt.pos.z;
+    dist = Math.hypot(dx, dz) || 0.001;
+  }
+  const speed = (sp.swimSpeed || 0.2) * 0.9 + 0.04;
+  const inv = 1 / Math.max(0.001, dist);
+  const desiredX = dx * inv * speed + Math.sin(t * 0.4 + rt.phase) * 0.02;
+  const desiredZ = dz * inv * speed + Math.cos(t * 0.35 + rt.phase) * 0.02;
+  const k = 1 - Math.exp(-dt * 1.6);
+  rt.vel.x += (desiredX - rt.vel.x) * k;
+  rt.vel.z += (desiredZ - rt.vel.z) * k;
+  rt.pos.x += rt.vel.x * dt;
+  rt.pos.z += rt.vel.z * dt;
+  if (b.pond) {
+    const nx = rt.pos.x / b.rx, nz = rt.pos.z / b.rz;
+    const d = Math.hypot(nx, nz);
+    if (d > 0.94) { rt.pos.x = (nx / d) * b.rx * 0.94; rt.pos.z = (nz / d) * b.rz * 0.94; pickSnailTarget(rt); }
+  } else {
+    rt.pos.x = clamp(rt.pos.x, -b.x + 0.4, b.x - 0.4);
+    rt.pos.z = clamp(rt.pos.z, b.zMin + 0.3, b.zMax - 0.3);
+  }
+  // Hug the sand (tank) or the basin floor (pond).
+  const sandY = b.pond ? b.yMin + 0.1 : tankRoot.position.y + (SAND + 0.15) * tankRoot.scale.y;
+  rt.pos.y += (sandY - rt.pos.y) * (1 - Math.exp(-dt * 3));
+  if (Math.hypot(rt.vel.x, rt.vel.z) > 0.008) {
+    const targetYaw = Math.atan2(-rt.vel.z, rt.vel.x);
+    let diff = targetYaw - rt.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    rt.yaw += diff * (1 - Math.exp(-dt * 2.2));
+  }
+  rt.spawnAge = Math.min(1, rt.spawnAge + dt / 0.7);
+  const s0 = rt.spawnAge;
+  const intro = s0 >= 1 ? 1 : 1 + 2.70158 * Math.pow(s0 - 1, 3) + 1.70158 * Math.pow(s0 - 1, 2);
+  rt.root.position.copy(rt.pos);
+  rt.root.rotation.set(0, rt.yaw, 0, 'YXZ');
+  rt.root.scale.setScalar(sp.baseScale * stageScale(rt.fish.growth) * intro * fishVis());
+  rt.bodyGroup.position.y = Math.abs(Math.sin(t * 1.6 + rt.phase)) * 0.012;
+  rt.bodyGroup.rotation.z = Math.sin(t * 1.6 + rt.phase) * 0.03;
+  if (rt.tentacles) {
+    for (let i = 0; i < rt.tentacles.length; i++) {
+      const tn = rt.tentacles[i];
+      tn.rotation.z = Math.sin(t * 2.2 + rt.phase + i * 1.3) * 0.22;
+      tn.rotation.x = Math.cos(t * 1.7 + rt.phase + i) * 0.16;
+    }
+  }
+}
+
 function updateFish(rt, dt, t) {
   const fish = rt.fish;
   const sp = SPECIES[fish.species];
   const b = getBounds();
+  if (sp.snail) { updateSnail(rt, dt, t); return; }
   const high = rt.exciteUntil > t;
   let tx = rt.target.x, ty = high ? clamp(rt.target.y, 2.38, 2.92) : rt.target.y, tz = rt.target.z;
   let dx = tx - rt.pos.x, dy = ty - rt.pos.y, dz = tz - rt.pos.z;
@@ -2161,7 +2316,7 @@ function updateFish(rt, dt, t) {
   const intro = s0 >= 1 ? 1 : 1 + 2.70158 * Math.pow(s0 - 1, 3) + 1.70158 * Math.pow(s0 - 1, 2);
   rt.root.position.copy(rt.pos);
   rt.root.rotation.set(0, rt.yaw, rt.pitch, 'YXZ');
-  rt.root.scale.setScalar(sp.baseScale * stageScale(fish.growth) * intro * FISH_VIS);
+  rt.root.scale.setScalar(sp.baseScale * stageScale(fish.growth) * intro * fishVis());
 }
 
 export function exciteFish(seconds) {
@@ -2465,7 +2620,7 @@ function currentPixelRatio() {
   return Math.min(window.devicePixelRatio || 1, REALISM[realism].pixelRatio);
 }
 function effectivePixelRatio() {
-  return Math.max(0.85, currentPixelRatio() * qualityScale);
+  return Math.max(0.9, currentPixelRatio() * qualityScale);
 }
 function onResize() {
   if (!renderer) return;
@@ -2664,7 +2819,7 @@ function updateVisuals(dt, t) {
   const dirty = clamp((70 - qualityShown) / 55, 0, 1);
   if (waterBodyMat) {
     waterBodyMat.color.copy(C_WATER_CLEAN).lerp(C_WATER_DIRTY, dirty * 0.9);
-    waterBodyMat.opacity = 0.36 + dirty * 0.3;
+    waterBodyMat.opacity = 0.28 + dirty * 0.34;
   }
   if (waterSurfaceMat) {
     waterSurfaceMat.color.copy(C_SURF_CLEAN).lerp(C_SURF_DIRTY, dirty);
@@ -2820,7 +2975,7 @@ function updateVisuals(dt, t) {
     const rt = selectedId ? fishRt.get(selectedId) : null;
     if (rt) {
       const sp = SPECIES[rt.fish.species];
-      const sc = sp.baseScale * stageScale(rt.fish.growth) * FISH_VIS;
+      const sc = sp.baseScale * stageScale(rt.fish.growth) * fishVis();
       highlightRing.visible = true;
       highlightRing.position.set(rt.pos.x, rt.pos.y + sc * 0.42 + 0.2, rt.pos.z);
       const ringScale = 0.8 + sc * 0.35 + Math.sin(t * 3) * 0.04;
@@ -2836,6 +2991,6 @@ function updateVisuals(dt, t) {
 
   // Interior light breathing
   if (interiorLight) {
-    interiorLight.intensity = (ledOn ? 84 : 38) + Math.sin(t * 2.1) * (ledOn ? 3 : 1.6);
+    interiorLight.intensity = (ledOn ? 24 : 12) + Math.sin(t * 2.1) * (ledOn ? 1.6 : 0.8);
   }
 }

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
+      <stop offset="0" stop-color="#1b6478"/>
+      <stop offset="0.5" stop-color="#0d3d52"/>
+      <stop offset="1" stop-color="#051f2e"/>
+    </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bff3ff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#bff3ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#444b5a" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#444b5a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="body" cx="38%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#808080"/>
+      <stop offset="0.45" stop-color="
+  <defs>
+    <linearGradient id="finG" x1="1" y1="0" x2="0" y2="0.4">
+      <stop offset="0" stop-color="#444b5a"/>
+      <stop offset="1" stop-color="#787d88"/>
+    </linearGradient>
+    <clipPath id="bodyClip"><ellipse cx="132" cy="136" rx="50" ry="69.17647058823529"/></clipPath>
+  </defs>
+  <ellipse cx="122" cy="144" rx="77.5" ry="100.30588235294117" fill="url(#glow)"/>
+  <path d="M91,136 C71.24,120.912 51.48,94.508 41.6,100.166 C55.432,119.026 63.83,128.456 66.3,136 C63.83,143.544 55.432,152.974 41.6,171.834 C51.48,177.49200000000002 71.24,151.088 91,136 Z" fill="url(#finG)" opacity="0.94"/><path d="M87,136 C73.71000000000001,124.684 61.36,115.25399999999999 48.516000000000005,117.14 C61.36,128.456 70.25200000000001,139.772 70.25200000000001,142.0352 C61.36,151.088 55.432,154.86 87,136 Z" fill="#383e4a" opacity="0.6"/>
+  <path d="M114.5,77.89176470588237 C124.5,43.891764705882366 149.5,47.891764705882366 157,82.04235294117647 Z" fill="url(#finG)" opacity="0.92"/>
+  <path d="M117,191.34117647058824 C127,215.34117647058824 142,211.34117647058824 146,187.19058823529411 Z" fill="url(#finG)" opacity="0.86"/>
+  <ellipse cx="132" cy="136" rx="50" ry="69.17647058823529" fill="url(#body)"/>
+  <g clip-path="url(#bodyClip)"></g>
+  <ellipse cx="132" cy="178.88941176470587" rx="41" ry="23.52" fill="#5a6272" opacity="0.55"/>
+  <ellipse cx="125" cy="104.17882352941177" rx="30" ry="16.60235294117647" fill="#ffffff" opacity="0.26"/>
+  <path d="M134.5,156.75294117647059 C119.5,181.12941176470588 111,183.67058823529413 113,165.05411764705883 C122,156.75294117647059 129.5,151.21882352941176 134.5,156.75294117647059 Z" fill="#444b5a" opacity="0.78"/>
+  <path d="M157,142.91764705882352 Q162,155.3694117647059 174,149.83529411764707" stroke="#1b1e24" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.75"/>
+  <path d="M175,153.9858823529412 Q179.5,156.75294117647059 179.5,162.2870588235294" stroke="#1d2027" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="160" cy="122.16470588235293" r="19" fill="#fff3d6"/>
+    <circle cx="160" cy="122.16470588235293" r="15" fill="#101319"/>
+    <circle cx="164.5" cy="116.91470588235293" r="4.8" fill="#ffffff"/>"/>
+      <stop offset="1" stop-color="#000000"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <polygon points="58,0 112,0 168,256 84,256" fill="url(#ray)" opacity="0.55"/>
+  <polygon points="150,0 186,0 236,256 196,256" fill="url(#ray)" opacity="0.32"/>
+  <circle cx="128" cy="134" r="104" fill="url(#glow)"/>
+  
+  <defs>
+    <linearGradient id="finG" x1="1" y1="0" x2="0" y2="0.4">
+      <stop offset="0" stop-color="#444b5a"/>
+      <stop offset="1" stop-color="#787d88"/>
+    </linearGradient>
+    <clipPath id="bodyClip"><ellipse cx="132" cy="136" rx="50" ry="69.17647058823529"/></clipPath>
+  </defs>
+  <ellipse cx="122" cy="144" rx="77.5" ry="100.30588235294117" fill="url(#glow)"/>
+  <path d="M91,136 C71.24,120.912 51.48,94.508 41.6,100.166 C55.432,119.026 63.83,128.456 66.3,136 C63.83,143.544 55.432,152.974 41.6,171.834 C51.48,177.49200000000002 71.24,151.088 91,136 Z" fill="url(#finG)" opacity="0.94"/><path d="M87,136 C73.71000000000001,124.684 61.36,115.25399999999999 48.516000000000005,117.14 C61.36,128.456 70.25200000000001,139.772 70.25200000000001,142.0352 C61.36,151.088 55.432,154.86 87,136 Z" fill="#383e4a" opacity="0.6"/>
+  <path d="M114.5,77.89176470588237 C124.5,43.891764705882366 149.5,47.891764705882366 157,82.04235294117647 Z" fill="url(#finG)" opacity="0.92"/>
+  <path d="M117,191.34117647058824 C127,215.34117647058824 142,211.34117647058824 146,187.19058823529411 Z" fill="url(#finG)" opacity="0.86"/>
+  <ellipse cx="132" cy="136" rx="50" ry="69.17647058823529" fill="url(#body)"/>
+  <g clip-path="url(#bodyClip)"></g>
+  <ellipse cx="132" cy="178.88941176470587" rx="41" ry="23.52" fill="#5a6272" opacity="0.55"/>
+  <ellipse cx="125" cy="104.17882352941177" rx="30" ry="16.60235294117647" fill="#ffffff" opacity="0.26"/>
+  <path d="M134.5,156.75294117647059 C119.5,181.12941176470588 111,183.67058823529413 113,165.05411764705883 C122,156.75294117647059 129.5,151.21882352941176 134.5,156.75294117647059 Z" fill="#444b5a" opacity="0.78"/>
+  <path d="M157,142.91764705882352 Q162,155.3694117647059 174,149.83529411764707" stroke="#1b1e24" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.75"/>
+  <path d="M175,153.9858823529412 Q179.5,156.75294117647059 179.5,162.2870588235294" stroke="#1d2027" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="160" cy="122.16470588235293" r="19" fill="#fff3d6"/>
+    <circle cx="160" cy="122.16470588235293" r="15" fill="#101319"/>
+    <circle cx="164.5" cy="116.91470588235293" r="4.8" fill="#ffffff"/>
+  <g fill="#d8f6ff" opacity="0.5">
+    <circle cx="52" cy="72" r="3"/><circle cx="206" cy="58" r="2.4"/><circle cx="216" cy="186" r="3.4"/>
+    <circle cx="40" cy="188" r="2.2"/><circle cx="188" cy="222" r="2"/>
+  </g>
+</svg>
