@@ -7,6 +7,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HERE="$ROOT/android"
 OUT="$ROOT/downloads/AquaHaven.apk"
+WEBZIP="$ROOT/downloads/aquahaven-web.zip"
 
 : "${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK folder}"
 : "${JAVA_HOME:?Set JAVA_HOME to the JDK folder}"
@@ -20,9 +21,13 @@ mkdir -p "$BUILD/assets/www" "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$B
 
 # 1. Web assets (the game itself).
 cd "$ROOT"
-cp play.html data.js scene.js game.js audio.js styles.css "$BUILD/assets/www/"
+cp play.html manifest.webmanifest data.js scene.js game.js audio.js styles.css "$BUILD/assets/www/"
 cp -r vendor icons assets "$BUILD/assets/www/"
 find "$BUILD/assets/www" -name '*.map' -delete
+# Web update package for in-app updates (same files the app bundles).
+rm -f "$WEBZIP"
+(cd "$BUILD/assets/www" && zip -q -r -X "$WEBZIP" .)
+ls -la "$WEBZIP"
 
 # 2. Compile resources.
 "$BT/aapt2" compile --dir "$HERE/res" -o "$BUILD/compiled/res.zip"
@@ -35,8 +40,8 @@ find "$BUILD/assets/www" -name '*.map' -delete
   -A "$BUILD/assets" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 11 \
-  --version-name 1.1.0 \
+  --version-code 12 \
+  --version-name 1.2.0 \
   --no-version-vectors
 
 # 3. Compile Java and make the dex file.

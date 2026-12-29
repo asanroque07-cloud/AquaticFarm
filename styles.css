@@ -652,6 +652,35 @@ h1, h2, h3, p { margin: 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 .modal-actions .btn { height: 46px; padding: 0 20px; border-radius: 14px; font-size: 13.5px; }
 
+/* Update popup on the loading screen */
+.update-backdrop { z-index: 300; }
+.update-modal { text-align: left; width: min(440px, 100%); }
+.update-badge {
+  width: 62px; height: 62px; border-radius: 20px; margin-bottom: 12px; display: grid; place-items: center;
+  background: linear-gradient(140deg, #9bf2e7, #35cdbb); color: #06231f;
+  box-shadow: 0 14px 30px rgba(63, 212, 194, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.update-badge .ico { width: 30px; height: 30px; stroke-width: 2.1; }
+.update-modal h2 { font-size: clamp(25px, 4vw, 31px); }
+.update-notes {
+  margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px;
+}
+.update-notes li {
+  position: relative; padding: 8px 11px 8px 30px; border-radius: 12px; font-size: 12px; line-height: 1.45;
+  font-weight: 600; color: #d3e8ef; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.update-notes li::before {
+  content: ''; position: absolute; left: 11px; top: 12px; width: 9px; height: 9px; border-radius: 50%;
+  background: linear-gradient(140deg, #9bf2e7, #35cdbb); box-shadow: 0 0 0 3px rgba(63, 212, 194, 0.16);
+}
+.update-progress { margin: 0 0 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.update-progress .loader-bar { width: 100%; margin-top: 0; }
+.update-progress .loader-bar i {
+  animation: none; width: 0%; background: linear-gradient(90deg, #37d6c4, #62d9ff); transition: width 0.25s ease;
+}
+.update-progress p { font-size: 11.5px; font-weight: 700; color: #9fc0cc; }
+.update-foot { margin-top: 11px; font-size: 11px; line-height: 1.5; font-weight: 600; color: #8fb1bd; text-align: center; }
+
 /* Settings modal */
 .settings-modal { width: min(430px, 100%); }
 .settings-close {
@@ -837,10 +866,11 @@ h1, h2, h3, p { margin: 0; }
     grid-template-areas: 'brand actions' 'stats stats';
     gap: 8px 8px; padding: 10px 10px 0; align-items: center;
   }
-  .brand { grid-area: brand; gap: 8px; }
+  .brand { grid-area: brand; gap: 8px; overflow: hidden; }
+  .brand-text { min-width: 0; overflow: hidden; }
+  .brand-text h1 { font-size: 21px; overflow: hidden; text-overflow: ellipsis; }
   .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
   .brand-mark .ico { width: 21px; height: 21px; }
-  .brand-text h1 { font-size: 21px; }
   .top-actions { grid-area: actions; gap: 6px; }
   .icon-btn { width: 38px; height: 38px; border-radius: 12px; }
   .icon-btn .ico { width: 17px; height: 17px; }
@@ -867,7 +897,7 @@ h1, h2, h3, p { margin: 0; }
   .camera-hint { display: none; }
 
   .panel-shell {
-    top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--sheet-h);
+    top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--sheet-h); z-index: 48;
     border-radius: 24px 24px 0 0; border-left: 0; border-right: 0; border-bottom: 0;
     box-shadow: 0 -22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     transform: translateY(115%);
@@ -892,7 +922,9 @@ h1, h2, h3, p { margin: 0; }
   .item-desc { font-size: 11px; }
 
   .toasts { top: 148px; left: 50%; width: calc(100vw - 24px); }
-  .tank-strip { top: 106px; left: 10px; right: 10px; padding: 2px 0 4px; }
+  .toast { padding: 8px 12px 8px 9px; font-size: 11.5px; }
+  .toast-ico { width: 22px; height: 22px; }
+  .tank-strip { top: 106px; left: 10px; right: 10px; padding: 2px 14px 4px 0; }
   .fish-card { top: 152px; left: 10px; width: 236px; padding: 12px; border-radius: 17px; }
   .fish-card-head { margin-bottom: 10px; gap: 8px; }
   .fish-card-head h3 { font-size: 17px; }
@@ -953,6 +985,22 @@ h1, h2, h3, p { margin: 0; }
   .settings-modal h2 { font-size: 26px; margin-bottom: 12px; }
   .settings-close { top: 14px; right: 14px; }
   .settings-modal .btn-block { margin-top: 14px; }
+}
+
+@media (max-width: 480px) {
+  .topbar { gap: 6px; padding: 8px 8px 0; }
+  .brand { gap: 6px; }
+  .brand-mark { width: 31px; height: 31px; border-radius: 10px; }
+  .brand-mark .ico { width: 18px; height: 18px; }
+  .brand-text h1 { font-size: 17px; letter-spacing: -0.2px; }
+  .top-actions { gap: 4px; }
+  .icon-btn { width: 34px; height: 34px; border-radius: 11px; }
+  .icon-btn .ico { width: 16px; height: 16px; }
+  .feed-btn { gap: 5px; padding: 5px 8px 5px 5px; border-radius: 11px; }
+  .feed-ico { width: 25px; height: 25px; border-radius: 8px; }
+  .feed-ico .ico { width: 16px; height: 16px; }
+  .feed-copy strong { font-size: 11.5px; }
+  .feed-copy small { font-size: 9px; }
 }
 
 @media (max-width: 380px) {
