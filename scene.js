@@ -8,7 +8,7 @@ const WATER = 3.5;                     // water surface (tank local Y)
 const ROOT_Y = -0.55;                  // tank group height in the room at scale 1
 const FLOOR_Y = -3.35;                 // room floor height
 const TANK_FLOOR_LOCAL = 2.8;          // bottom of the cabinet or pond base in tank space
-const FISH_VIS = 1.5;                  // draw fish 1.5x bigger so they are easy to see
+const FISH_VIS = 1.35;                 // draw fish a little bigger so they are easy to see
 const TAU = Math.PI * 2;
 
 let renderer, scene, camera, canvasEl, tankRoot, tankGroup;
@@ -623,14 +623,21 @@ function buildCabinet(kind) {
     trim = std(0xbfc7cc, { rough: 0.36, metal: 0.6 });
   }
   if (kind === 'stand') {
-    // Open rimless stand: top slab on slim legs
-    addBox(g, 8.9, 0.2, 5.0, 0, -0.1, 0, mid, { cast: true, receive: true });
-    addBox(g, 8.5, 0.16, 4.7, 0, -0.27, 0, dark, { cast: true, receive: true });
+    // Open rimless stand: thick wood top, apron rails, sturdy legs, and a low shelf.
+    addBox(g, 8.9, 0.22, 5.0, 0, -0.11, 0, mid, { cast: true, receive: true });
+    addBox(g, 8.5, 0.12, 4.7, 0, -0.29, 0, dark, { cast: true, receive: true });
+    addBox(g, 8.0, 0.18, 0.16, 0, -0.44, 2.14, dark, { cast: true });
+    addBox(g, 8.0, 0.18, 0.16, 0, -0.44, -2.14, dark, { cast: true });
+    addBox(g, 0.16, 0.18, 4.1, 4.14, -0.44, 0, dark, { cast: true });
+    addBox(g, 0.16, 0.18, 4.1, -4.14, -0.44, 0, dark, { cast: true });
     for (const x of [-4.0, 4.0]) for (const z of [-2.1, 2.1]) {
-      addBox(g, 0.24, 2.72, 0.24, x, -1.66, z, dark, { cast: true });
+      addBox(g, 0.3, 2.5, 0.3, x, -1.55, z, dark, { cast: true, receive: true });
     }
-    for (const z of [-2.1, 2.1]) addBox(g, 7.9, 0.14, 0.14, 0, -1.2, z, dark);
-    addBox(g, 0.14, 0.14, 4.1, 0, -2.7, 0, dark);
+    // Low shelf under the tank
+    addBox(g, 7.9, 0.16, 4.3, 0, -2.17, 0, mid, { cast: true, receive: true });
+    addBox(g, 7.7, 0.08, 0.12, 0, -2.3, 2.05, dark);
+    for (const z of [-2.1, 2.1]) addBox(g, 7.6, 0.12, 0.12, 0, -2.72, z, dark);
+    addBox(g, 0.12, 0.12, 4.0, 4.0, -2.72, 0, dark);
   } else {
     addBox(g, 9.0, 0.24, 5.2, 0, -0.12, 0, mid, { cast: true, receive: true });
     addBox(g, 8.6, 2.3, 4.7, 0, -1.4, 0, dark, { cast: true, receive: true });
@@ -751,6 +758,35 @@ function buildRoomAndTank() {
   edges.position.y = H / 2;
   edges.renderOrder = 8;
   tankGroup.add(edges);
+
+  // Soft light streaks on the front glass, so the tank reads as real glass.
+  const sheenTex = canvasTex(128, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.45, 'rgba(214,244,255,0.8)');
+    g.addColorStop(0.55, 'rgba(214,244,255,0.8)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.save();
+    ctx.translate(s / 2, s / 2);
+    ctx.rotate(-0.5);
+    ctx.fillRect(-s * 0.09, -s, s * 0.18, s * 2);
+    ctx.fillRect(s * 0.3, -s, s * 0.05, s * 2);
+    ctx.restore();
+  });
+  for (const side of [-1, 1]) {
+    const sheen = new THREE.Mesh(
+      new THREE.PlaneGeometry(W * 0.56, H * 0.94),
+      new THREE.MeshBasicMaterial({
+        map: sheenTex, transparent: true, opacity: 0.13, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      })
+    );
+    sheen.position.set(side * W * 0.2, H * 0.5, D / 2 + 0.06);
+    sheen.renderOrder = 9;
+    tankGroup.add(sheen);
+  }
 
   // Sand
   const sandTex = canvasTex(512, (ctx, s) => {
@@ -875,7 +911,7 @@ function buildRoomAndTank() {
   });
   waterGrad.colorSpace = THREE.NoColorSpace;
   waterBodyMat = new THREE.MeshBasicMaterial({
-    color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.3, depthWrite: false, side: THREE.FrontSide,
+    color: C_WATER_CLEAN.clone(), transparent: true, opacity: 0.36, depthWrite: false, side: THREE.FrontSide,
     alphaMap: waterGrad,
   });
   const waterBody = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, waterH, D - 0.28), waterBodyMat);
@@ -928,7 +964,7 @@ function buildRoomAndTank() {
     waterSurfaceBase.push({ x: waterSurfacePositions.getX(i), z: waterSurfacePositions.getZ(i) });
   }
   waterSurfaceMat = new THREE.MeshPhysicalMaterial({
-    color: C_SURF_CLEAN.clone(), transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.0,
+    color: C_SURF_CLEAN.clone(), transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.0,
     clearcoat: 1, clearcoatRoughness: 0.06, normalMap: waterNormalTex,
     normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.5,
     side: THREE.DoubleSide, depthWrite: false,
@@ -941,7 +977,7 @@ function buildRoomAndTank() {
   buildSandFX();
 
   // Interior light
-  interiorLight = new THREE.PointLight(0xbfefff, 22, 13, 2);
+  interiorLight = new THREE.PointLight(0xcdefff, 38, 15, 2);
   interiorLight.position.set(0, 3.05, 0.55);
   tankRoot.add(interiorLight);
 
@@ -1068,9 +1104,9 @@ function buildRack() {
   for (const y of RACK.rows) {
     addBox(rackGroup, spanW - 0.2, 0.14, RACK.d + 0.5, cx, y - 0.07, RACK.z - 0.08, wood, { cast: true, receive: true });
   }
-  // A soft lamp so the shelf tanks read well in the dark room
-  const lamp = new THREE.PointLight(0xaee6ff, 16, 9, 2);
-  lamp.position.set(cx, 2.6, RACK.z + 1.4);
+  // A soft warm lamp so the shelf tanks read well in the dark room
+  const lamp = new THREE.PointLight(0xfff0dc, 15, 10, 2);
+  lamp.position.set(cx, 2.6, RACK.z + 1.9);
   rackGroup.add(lamp);
   roomHomesGroup = new THREE.Group();
   rackGroup.add(roomHomesGroup);
@@ -1086,20 +1122,42 @@ function disposeDeep(obj) {
   });
 }
 
-function addMiniFish(parent, color, x, y, z) {
+function addMiniFish(parent, color, x, y, z, sc = 1) {
   const g = new THREE.Group();
-  const mat = std(color, { rough: 0.42, metal: 0.1 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat);
-  body.scale.set(0.17, 0.095, 0.07);
+  // Shelf homes sit in dim light, so the little fish carry their own warm colour.
+  const mat = new THREE.MeshStandardMaterial({
+    color, roughness: 0.5, metalness: 0.03, envMapIntensity: 0.35,
+    emissive: new THREE.Color(color), emissiveIntensity: 0.5,
+  });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mat);
+  body.scale.set(0.21, 0.125, 0.09);
   g.add(body);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 6), mat);
-  tail.rotation.z = Math.PI / 2;
-  tail.position.x = -0.19;
-  tail.scale.z = 0.45;
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), std(0xffe0ad, { rough: 0.42, metal: 0.04 }));
+  belly.scale.set(0.12, 0.062, 0.062);
+  belly.position.set(0.035, -0.045, 0);
+  g.add(belly);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.22, 8), mat);
+  tail.rotation.z = -Math.PI / 2;
+  tail.position.x = -0.27;
+  tail.scale.z = 0.38;
   g.add(tail);
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 6), mat);
+  fin.rotation.z = 0.3;
+  fin.position.set(0.02, 0.118, 0);
+  fin.scale.z = 0.32;
+  g.add(fin);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), new THREE.MeshBasicMaterial({ color: 0x12161a }));
+    eye.position.set(0.142, 0.024, side * 0.072);
+    g.add(eye);
+  }
   g.position.set(x, y, z);
+  g.scale.setScalar(sc);
+  g.rotation.y = rand(-0.5, 0.5);
+  // Draw the fish over the see-through water box so their real colours show.
+  g.traverse((o) => { if (o.isMesh) o.renderOrder = 4; });
   parent.add(g);
-  roomFishAnim.push({ mesh: g, x0: x, phase: rand(0, TAU), speed: rand(0.5, 0.9), amp: rand(0.1, 0.22) });
+  roomFishAnim.push({ mesh: g, x0: x, phase: rand(0, TAU), speed: rand(0.5, 0.9), amp: rand(0.06, 0.12) });
 }
 
 function buildMiniHome(home, x, y, z, parent) {
@@ -1118,12 +1176,12 @@ function buildMiniHome(home, x, y, z, parent) {
   hit.userData.homeId = home.id;
   g.add(hit);
   homeHits.push(hit);
-  homeSlots.set(home.id, new THREE.Vector3(x, y + h * 0.48 * sizeScale, z));
+  homeSlots.set(home.id, new THREE.Vector3(x, y + h * 0.46 * sizeScale, z));
 
   const shape = home.shape || (home.kind === 'pond' ? 'pond' : 'hood');
   const dirty = clamp((70 - (Number(home.water) || 100)) / 55, 0, 1);
   const waterCol = new THREE.Color(0x27a3cf).lerp(new THREE.Color(0x55784a), dirty);
-  const waterMat = new THREE.MeshBasicMaterial({ color: waterCol, transparent: true, opacity: 0.4 + dirty * 0.2, depthWrite: false });
+  const waterMat = new THREE.MeshBasicMaterial({ color: waterCol, transparent: true, opacity: 0.32 + dirty * 0.22, depthWrite: false });
   waterMat.toneMapped = false;
   const cols = home.fishColors && home.fishColors.length ? home.fishColors : [0xffb16a];
   const glassMat = new THREE.MeshBasicMaterial({ color: 0xa7e6ff, transparent: true, opacity: 0.1, depthWrite: false });
@@ -1173,7 +1231,7 @@ function buildMiniHome(home, x, y, z, parent) {
         addCyl(bowl, 0.065, 0.065, 0.24, px, 1.68, pz, std(0x7a4a24, { rough: 0.9, metal: 0.02 }), { seg: 8 });
       }
     }
-    cols.slice(0, 3).forEach((c, i) => addMiniFish(bowl, c, -0.22 + i * 0.26, 0.86, 0.22 - i * 0.2));
+    cols.slice(0, 3).forEach((c, i) => addMiniFish(bowl, c, -0.24 + i * 0.28, 0.84, 0.22 - i * 0.2, 0.9));
     return;
   }
 
@@ -1207,7 +1265,9 @@ function buildMiniHome(home, x, y, z, parent) {
     const cap = addCyl(g, R + 0.1, R + 0.1, 0.18, 0, h + 0.05, 0, woodDark, { seg: 6 });
     cap.rotation.y = Math.PI / 6;
     addBox(g, w * 0.72, 0.05, 0.14, 0, h - 0.06, 0.12, lampMat);
-    cols.slice(0, 4).forEach((c, i) => addMiniFish(g, c, -0.28 + (i % 2) * 0.56, 0.64 + Math.floor(i / 2) * 0.5, 0.2));
+    for (let i = 0; i < Math.min(cols.length, 6); i++) {
+      addMiniFish(g, cols[i], -0.3 + (i % 2) * 0.6, 0.62 + Math.floor(i / 2) * 0.36, 0.2 - (i % 2) * 0.16, 0.9);
+    }
     return;
   }
 
@@ -1244,7 +1304,12 @@ function buildMiniHome(home, x, y, z, parent) {
     addBox(g, w + 0.2, 0.18, d + 0.2, 0, h + 0.14, 0, shape === 'cabinet' ? woodDark : frameMat, { cast: true });
     addBox(g, w - 0.24, 0.05, 0.14, 0, h + 0.03, 0.05, lampMat);
   }
-  cols.slice(0, 4).forEach((c, i) => addMiniFish(g, c, -0.34 + (i % 2) * 0.6, 0.62 + Math.floor(i / 2) * 0.5, -0.18 + i * 0.12));
+  for (let i = 0; i < Math.min(cols.length, 6); i++) {
+    const fxp = -0.46 + (i % 3) * 0.46 + (i > 2 ? 0.1 : -0.08);
+    const fyp = 0.56 + Math.floor(i / 3) * (wh * 0.46);
+    const fzp = -0.2 + (i % 2) * 0.32;
+    addMiniFish(g, cols[i], fxp, fyp, fzp, 0.9);
+  }
 }
 
 function buildAddSlot(x, y, z, parent) {
@@ -1730,15 +1795,20 @@ function createFishModel(fish) {
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const bodyColor = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.025, 0.06 + (v - 0.5) * 0.05, -0.035 + (v - 0.5) * 0.05);
-  const finColor = new THREE.Color(sp.finColor).offsetHSL((v - 0.5) * 0.03, 0.08, -0.06 + (v - 0.5) * 0.04);
+  const bodyColor = new THREE.Color(sp.bodyColor).offsetHSL((v - 0.5) * 0.025, 0.11 + (v - 0.5) * 0.06, -0.012 + (v - 0.5) * 0.05);
+  const finColor = new THREE.Color(sp.finColor).offsetHSL((v - 0.5) * 0.03, 0.1, -0.03 + (v - 0.5) * 0.04);
   if (!fishScaleTex) fishScaleTex = makeScaleTexture();
-  const bodyMat = std(bodyColor, { rough: 0.26, metal: 0.16 });
+  // Wet, glossy fish skin: a clear coat catches the tank light.
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color: bodyColor, roughness: 0.3, metalness: 0.14,
+    clearcoat: 0.9, clearcoatRoughness: 0.2,
+    emissive: bodyColor.clone().multiplyScalar(0.18), emissiveIntensity: 0.5,
+    envMapIntensity: 1.6,
+  });
   bodyMat.bumpMap = fishScaleTex;
-  bodyMat.bumpScale = 0.03;
-  bodyMat.envMapIntensity = 1.35;
-  const bellyMat = std(sp.belly, { rough: 0.34, metal: 0.06 });
-  bellyMat.envMapIntensity = 1.15;
+  bodyMat.bumpScale = 0.028;
+  const bellyMat = std(sp.belly, { rough: 0.32, metal: 0.06 });
+  bellyMat.envMapIntensity = 1.25;
   const finMat = new THREE.MeshStandardMaterial({
     color: finColor, roughness: 0.44, metalness: 0.06, side: THREE.DoubleSide, transparent: true, opacity: 0.93,
     envMapIntensity: 1.2,
@@ -2240,12 +2310,12 @@ export function setTankShape(shape) {
   applyCamera();
 }
 /* Zoom the camera onto one home on the room shelf. It does not change the other homes. */
-export function focusHome(id) {
+export function focusHome(id, close = false) {
   const p = homeSlots.get(id);
   if (!p) { clearFocus(); return false; }
   camFocus = new THREE.Vector3(p.x + rackShift, p.y, p.z);
-  cam.zoom = 1.15;
-  cam.zoomT = 0.8;
+  cam.zoom = 1.04;
+  cam.zoomT = close ? 0.52 : 0.82;
   applyCamera();
   return true;
 }
@@ -2297,8 +2367,8 @@ function applyCamera() {
   if (camFocus) {
     // Looking at one home on the shelf: zoom to it, leave the rest of the room as it is.
     cam.target.set(camFocus.x, camFocus.y, camFocus.z);
-    const r = 11.2 * cam.zoom;
-    const el = Math.max(cam.el, 0.1);
+    const r = 8.4 * cam.zoom;
+    const el = Math.max(cam.el, 0.24);
     const ce = Math.cos(el), se = Math.sin(el);
     camera.position.set(
       cam.target.x + Math.sin(cam.az) * ce * r,
@@ -2594,11 +2664,11 @@ function updateVisuals(dt, t) {
   const dirty = clamp((70 - qualityShown) / 55, 0, 1);
   if (waterBodyMat) {
     waterBodyMat.color.copy(C_WATER_CLEAN).lerp(C_WATER_DIRTY, dirty * 0.9);
-    waterBodyMat.opacity = 0.3 + dirty * 0.3;
+    waterBodyMat.opacity = 0.36 + dirty * 0.3;
   }
   if (waterSurfaceMat) {
     waterSurfaceMat.color.copy(C_SURF_CLEAN).lerp(C_SURF_DIRTY, dirty);
-    waterSurfaceMat.opacity = 0.22 + dirty * 0.18;
+    waterSurfaceMat.opacity = 0.3 + dirty * 0.18;
   }
   if (pondWaterMat) {
     pondWaterMat.color.copy(C_POND_CLEAN).lerp(C_POND_DIRTY, dirty * 0.92);
@@ -2766,6 +2836,6 @@ function updateVisuals(dt, t) {
 
   // Interior light breathing
   if (interiorLight) {
-    interiorLight.intensity = (ledOn ? 56 : 22) + Math.sin(t * 2.1) * (ledOn ? 2 : 1.2);
+    interiorLight.intensity = (ledOn ? 84 : 38) + Math.sin(t * 2.1) * (ledOn ? 3 : 1.6);
   }
 }
