@@ -124,14 +124,15 @@ export const SPECIES = {
 export const SPECIES_ORDER = ['common', 'fantail', 'oranda', 'ranchu', 'koi', 'betta', 'angelfish', 'neon', 'guppy', 'arowana'];
 
 // Each home model grows with its water capacity: 60L is the base size, and a bigger
-// number of litres gives a clearly bigger tank or pond (width, depth, and height).
+// number of litres gives a bigger tank or pond (width, depth, and height), close to
+// the real room each size needs. Widths follow typical real tank and pond sizes.
 export const TANKS = [
   { id: 'starter', name: 'Starter 60L', capacity: 60, price: 0, kind: 'tank', shape: 'rimless', maxFish: 24, scale: [1.0, 1.0, 1.0], blurb: 'A cozy rimless glass tank for your first goldfish.' },
-  { id: 'community', name: 'Community 120L', capacity: 120, price: 65, kind: 'tank', shape: 'hood', maxFish: 24, scale: [1.16, 1.08, 1.16], blurb: 'Glass tank with a black frame and a light hood.' },
-  { id: 'showcase', name: 'Showcase 220L', capacity: 220, price: 140, kind: 'tank', shape: 'cabinet', maxFish: 24, scale: [1.34, 1.17, 1.34], blurb: 'A wood cabinet tank with a hood. A statement for serious breeders.' },
-  { id: 'grand', name: 'Grand 360L', capacity: 360, price: 260, kind: 'tank', shape: 'corner', maxFish: 32, scale: [1.51, 1.25, 1.51], blurb: 'A big corner tank on a wood cabinet. Space for a full aquarium empire.' },
-  { id: 'pond', name: 'Garden Pond 600L', capacity: 600, price: 450, kind: 'pond', shape: 'pond', maxFish: 48, scale: [1.72, 1.36, 1.72], blurb: 'A round stone pond with reeds. Holds many fish and big fish.' },
-  { id: 'bigpond', name: 'Lily Pond 1000L', capacity: 1000, price: 800, kind: 'pond', shape: 'lily', maxFish: 72, scale: [1.96, 1.48, 1.96], blurb: 'A huge pond full of lily pads and flowers. Room for a school of giants.' },
+  { id: 'community', name: 'Community 120L', capacity: 120, price: 65, kind: 'tank', shape: 'hood', maxFish: 24, scale: [1.2, 1.1, 1.2], blurb: 'Glass tank with a black frame and a light hood.' },
+  { id: 'showcase', name: 'Showcase 220L', capacity: 220, price: 140, kind: 'tank', shape: 'cabinet', maxFish: 24, scale: [1.45, 1.22, 1.45], blurb: 'A wood cabinet tank with a hood. A statement for serious breeders.' },
+  { id: 'grand', name: 'Grand 360L', capacity: 360, price: 260, kind: 'tank', shape: 'corner', maxFish: 32, scale: [1.68, 1.34, 1.68], blurb: 'A big corner tank on a wood cabinet. Space for a full aquarium empire.' },
+  { id: 'pond', name: 'Garden Pond 600L', capacity: 600, price: 450, kind: 'pond', shape: 'pond', maxFish: 48, scale: [1.9, 1.42, 1.9], blurb: 'A round stone pond with reeds. Holds many fish and big fish.' },
+  { id: 'bigpond', name: 'Lily Pond 1000L', capacity: 1000, price: 800, kind: 'pond', shape: 'lily', maxFish: 72, scale: [2.2, 1.56, 2.2], blurb: 'A huge pond full of lily pads and flowers. Room for a school of giants.' },
 ];
 
 export const GEAR = [

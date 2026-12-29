@@ -67,7 +67,7 @@ function cacheEls() {
     'winContinueBtn', 'confirmModal', 'confirmCancelBtn', 'confirmResetBtn', 'tankStrip',
     'homePop', 'homePopClose', 'homePopIco', 'homePopKind', 'homePopName', 'homePopMeta',
     'homePopView', 'homePopFeed', 'homePopAddFish', 'homePopAddTank', 'homeFocusBar', 'homeFocusName',
-    'homeFocusEdit', 'homeFocusBack', 'shopBtn', 'sheetHandle',
+    'homeFocusView', 'homeFocusEdit', 'homeFocusBack', 'shopBtn', 'sheetHandle',
     'settingsBtn', 'settingsModal', 'settingsClose', 'settingsDoneBtn', 'realismOptions', 'realismNote',
     'soundToggle', 'soundState', 'volumeRange', 'volumeValue',
   ].forEach((id) => { els[id] = $(id); });
@@ -79,6 +79,7 @@ function cacheEls() {
 let state = null;
 let activeTab = 'food';
 let selectedFishId = null;
+let panelTankId = null;   // home shown in the shop panel (a zoomed shelf home, or the main room home)
 let sceneReady = false;
 
 const TABS = [
@@ -295,6 +296,14 @@ function fmtAway(sec) {
 /* Derived values & rules                                              */
 /* ------------------------------------------------------------------ */
 function cur() { return state.tanks.find((t) => t.id === state.currentTankId) || state.tanks[0]; }
+// The home you edit in the shop panel. A zoomed shelf home is edited in place; the room tank stays the same.
+function panelTank() {
+  if (panelTankId) {
+    const t = state.tanks.find((tk) => tk.id === panelTankId);
+    if (t) return t;
+  }
+  return cur();
+}
 function tankDefOf(t) { return TANKS.find((x) => x.id === t.type) || TANKS[0]; }
 function tankDef() { return tankDefOf(cur()); }
 function totalFood() { return state.food.basic + state.food.premium; }
@@ -309,8 +318,8 @@ function avgFed(list) {
 }
 function totalValue(t = cur()) { return t.fish.reduce((a, f) => a + sellValue(f), 0); }
 
-function fishBuyBlock(sp) {
-  const t = cur();
+function fishBuyBlock(sp, tank) {
+  const t = tank || panelTank();
   const def = tankDefOf(t);
   if (sp.pondOnly && def.kind !== 'pond') return 'Needs a pond — buy one in Tanks';
   if (sp.temp === 'tropical' && !t.gear.heater) return 'Needs a heater for this home — buy one in Gear';
@@ -320,9 +329,9 @@ function fishBuyBlock(sp) {
   return null;
 }
 
-function breedStatus(speciesId) {
+function breedStatus(speciesId, tank) {
   const sp = SPECIES[speciesId];
-  const t = cur();
+  const t = tank || panelTank();
   const def = tankDefOf(t);
   const group = t.fish.filter((f) => f.species === speciesId);
   const adults = group.filter((f) => stageOf(f.growth) === 'adult');
@@ -478,8 +487,8 @@ function renderFishTab() {
       <div class="item-side"><span class="item-price">${fmtMoney(sp.price)}</span>${btn}</div>
     </article>`;
   }).join('');
-  const td = cur();
-  return heading('Fish for sale', `Pick a fish for ${td.name}. Each fish reserves its full adult space.`, `${td.fish.length}/${tankDef().maxFish}`) + `<div class="item-list">${items}</div>`;
+  const td = panelTank();
+  return heading('Fish for sale', `Pick a fish for ${td.name}. Each fish reserves its full adult space.`, `${td.fish.length}/${tankDefOf(td).maxFish}`) + `<div class="item-list">${items}</div>`;
 }
 
 function renderTanksTab() {
@@ -500,7 +509,7 @@ function renderTanksTab() {
       </div>
       <div class="item-side">${inUse
         ? `<button class="btn btn-item is-owned" type="button" disabled>${icon('check')}Here</button>`
-        : `<button class="btn btn-teal btn-item" type="button" data-action="use-tank" data-id="${t.id}">View</button>`}</div>
+        : `<button class="btn btn-teal btn-item" type="button" data-action="use-tank" data-id="${t.id}">Switch</button>`}</div>
     </article>`;
   }).join('');
 
@@ -582,7 +591,7 @@ function renderTanksTab() {
 }
 
 function renderGearTab() {
-  const t = cur();
+  const t = panelTank();
   const items = GEAR.map((g) => {
     const owned = !!t.gear[g.id];
     const missing = g.price - state.cash;
@@ -632,7 +641,7 @@ function renderFoodTab() {
 }
 
 function renderMyFishTab() {
-  const t = cur();
+  const t = panelTank();
   const def = tankDefOf(t);
   const summary = `<div class="summary-grid">
     <div class="summary"><span>Fish in home</span><strong>${t.fish.length} / ${def.maxFish}</strong></div>
@@ -652,7 +661,7 @@ function renderMyFishTab() {
     const group = t.fish.filter((f) => f.species === sid).sort((a, b) => b.growth - a.growth);
     if (!group.length) continue;
     const sp = SPECIES[sid];
-    const status = breedStatus(sid);
+    const status = breedStatus(sid, t);
     const adults = group.filter((f) => stageOf(f.growth) === 'adult').length;
     const rows = group.map((f) => {
       const st = stageOf(f.growth);
@@ -706,7 +715,8 @@ function renderMyFishTab() {
 /* Settings for see-through "Fish at 55%" fast bars are handled live. */
 function refreshLivePanel() {
   if (activeTab !== 'myfish') return;
-  for (const f of cur().fish) {
+  const t = panelTank();
+  for (const f of t.fish) {
     const st = stageOf(f.growth);
     const stageEl = els.panelBody.querySelector(`[data-live="stage-${f.id}"]`);
     if (stageEl) { setText(stageEl, STAGE_NAME[st]); stageEl.className = 'stage-badge ' + st; }
@@ -717,19 +727,19 @@ function refreshLivePanel() {
     const val = els.panelBody.querySelector(`[data-live="value-${f.id}"]`);
     if (val) setText(val, fmtMoney(sellValue(f)));
   }
-  for (const b of cur().breeding) {
-    const t = els.panelBody.querySelector(`[data-live="timer-${b.id}"]`);
-    if (t) setText(t, fmtTime(b.remaining));
+  for (const b of t.breeding) {
+    const el = els.panelBody.querySelector(`[data-live="timer-${b.id}"]`);
+    if (el) setText(el, fmtTime(b.remaining));
   }
   const cleanBtn = els.panelBody.querySelector('[data-action="clean-tank"]');
   if (cleanBtn) {
-    const cd = Math.ceil(cur().cleanCooldown || 0);
+    const cd = Math.ceil(t.cleanCooldown || 0);
     cleanBtn.disabled = cd > 0;
     setText(cleanBtn, cd > 0 ? 'Cleaning ' + cd + 's' : 'Clean tank');
   }
   for (const btn of els.panelBody.querySelectorAll('[data-breed-species]')) {
     const sid = btn.dataset.breedSpecies;
-    const status = breedStatus(sid);
+    const status = breedStatus(sid, t);
     btn.disabled = !status.ok;
     const label = btn.querySelector('[data-breed-label]');
     if (label) setText(label, status.label);
@@ -793,7 +803,7 @@ function syncRowSelection() {
   }
 }
 function updateSelectedCard() {
-  const f = selectedFishId ? cur().fish.find((x) => x.id === selectedFishId) : null;
+  const f = selectedFishId ? panelTank().fish.find((x) => x.id === selectedFishId) : null;
   if (!f) {
     selectedFishId = null;
     if (!els.fishCard.hidden) els.fishCard.hidden = true;
@@ -814,9 +824,10 @@ function updateSelectedCard() {
   sellBtn.textContent = `Sell for ${fmtMoney(sellValue(f))}`;
 }
 function selectFish(id) {
-  if (!cur().fish.some((f) => f.id === id)) return;
+  const t = panelTank();
+  if (!t.fish.some((f) => f.id === id)) return;
   selectedFishId = id;
-  setSelectedFish(id);
+  setSelectedFish(t.id === state.currentTankId ? id : null);
   updateSelectedCard();
   syncRowSelection();
 }
@@ -862,18 +873,19 @@ function maybeCelebrate() {
 function buyFish(id) {
   const sp = SPECIES[id];
   if (!sp) return;
-  const block = fishBuyBlock(sp);
+  const t = panelTank();
+  const block = fishBuyBlock(sp, t);
   if (block) { showToast(block, 'warn'); return; }
-  const t = cur();
   state.cash -= sp.price;
   state.stats.spent += sp.price;
   state.stats.bought++;
   const fish = makeFish(id, { growth: 8, fullness: 65 });
   fish._runtimeStage = stageOf(fish.growth);
   t.fish.push(fish);
-  if (sceneReady) addFish(fish, { spawn: true });
+  const inRoom = t.id === state.currentTankId;
+  if (sceneReady && inRoom) addFish(fish, { spawn: true });
   selectedFishId = fish.id;
-  setSelectedFish(fish.id);
+  setSelectedFish(inRoom ? fish.id : null);
   showToast(`${fish.name} the ${sp.name} joined ${t.name}!`, 'good');
   commit();
 }
@@ -913,6 +925,7 @@ function buySpace() {
 
 function switchTank(id) {
   if (!state.tanks.some((t) => t.id === id) || state.currentTankId === id) return;
+  panelTankId = null;
   clearHomeFocus();
   state.currentTankId = id;
   const t = cur();
@@ -923,7 +936,7 @@ function switchTank(id) {
 
 function buyGear(id) {
   const g = GEAR.find((x) => x.id === id);
-  const t = cur();
+  const t = panelTank();
   if (!g || t.gear[id]) return;
   if (state.cash < g.price) { showToast(`You need ${fmtMoney(g.price - state.cash)} more for the ${g.name}.`, 'warn'); return; }
   state.cash -= g.price;
@@ -931,7 +944,7 @@ function buyGear(id) {
   t.gear[id] = true;
   if (id === 'filter') { state.goals.filter = true; t.water = Math.min(100, t.water + 8); }
   if (id === 'airpump') t.water = Math.min(100, t.water + 6);
-  applyGearVisuals();
+  if (t.id === state.currentTankId) applyGearVisuals();
   showToast(`${g.name} installed in ${t.name}. ${g.toast}`, 'good');
   commit();
 }
@@ -987,14 +1000,14 @@ function feedTank(tankArg) {
 }
 
 function doWaterChange() {
-  const t = cur();
+  const t = panelTank();
   const cd = Math.ceil(t.cleanCooldown || 0);
   if (cd > 0) { showToast(`Water change is ready in ${cd}s.`, 'info'); return; }
   if (t.water >= 99) { showToast(`${t.name} is already clean.`, 'info'); return; }
   const before = t.water;
   t.water = Math.min(100, t.water + CLEAN_GAIN);
   t.cleanCooldown = CLEAN_COOLDOWN;
-  if (sceneReady) setWaterQuality(t.water);
+  if (sceneReady && t.id === state.currentTankId) setWaterQuality(t.water);
   showToast(`Water change done in ${t.name}. Water quality +${Math.round(t.water - before)}%.`, 'good');
   commit();
 }
@@ -1020,13 +1033,13 @@ function breedSpecies(sid) {
     showToast(status.reason || 'This pair is not ready to breed yet.', 'warn');
     return;
   }
-  const t = cur();
+  const t = panelTank();
   const adults = t.fish.filter((f) => f.species === sid && stageOf(f.growth) === 'adult');
   for (const f of adults) f.fullness = Math.max(15, f.fullness - 18);
   const hatch = sp.hatchTime || 60;
   t.breeding.push({ id: 'b' + uid(), species: sid, remaining: hatch, total: hatch, fry: 2 });
   state.goals.breed = true;
-  syncEggs();
+  if (sceneReady && t.id === state.currentTankId) syncEggs();
   showToast(`A pair of ${sp.name} laid eggs in ${t.name}. 2 fry hatch in ${fmtTime(hatch)}.`, 'good');
   commit();
 }
@@ -1060,7 +1073,7 @@ function finishBreeding(tank, id) {
 }
 
 function sellFish(id) {
-  const t = cur();
+  const t = panelTank();
   const idx = t.fish.findIndex((f) => f.id === id);
   if (idx < 0) return;
   const f = t.fish[idx];
@@ -1153,7 +1166,7 @@ function syncRoomHomes() {
       shape: tankDefOf(t).shape,
       size: tankDefOf(t).scale[0],
       water: t.water,
-      fishColors: t.fish.slice(0, 4).map((f) => TONE_HEX[SPECIES[f.species].tone] || 0xffb16a),
+      fishColors: t.fish.slice(0, 6).map((f) => TONE_HEX[SPECIES[f.species].tone] || 0xffb16a),
     }));
   setRoomHomes(homes);
 }
@@ -1384,8 +1397,11 @@ function showFatal(err) {
 }
 
 function onFishClick(id) {
-  if (id) selectFish(id);
-  else {
+  if (id) {
+    // A fish in the main room tank: leave any shelf zoom, then show that fish.
+    if (focusedHomeId) clearHomeFocus();
+    selectFish(id);
+  } else {
     deselectFish();
     if (focusedHomeId) clearHomeFocus();
   }
@@ -1448,20 +1464,47 @@ function closeHomePopover() {
   popTankId = null;
   if (els.homePop) els.homePop.hidden = true;
 }
-/* Clicking a tank or pond in the room only zooms to it. The focus bar lets you edit it. */
+/* Clicking a tank or pond in the room only zooms to it. The focus bar lets you view its fish or edit it. */
 function showHomeFocus(id) {
   const t = state.tanks.find((tk) => tk.id === id);
   if (!t) return;
+  if (focusedHomeId !== id && panelTankId) {
+    // Moving the zoom to another home: the shop panel goes back to the main room home.
+    panelTankId = null;
+    selectedFishId = null;
+    if (sceneReady) setSelectedFish(null);
+    updateSelectedCard();
+    if (activeTab === 'myfish' || activeTab === 'fish' || activeTab === 'gear') renderPanel(true);
+  }
   focusedHomeId = id;
   if (sceneReady) focusHome(id);
   if (els.homeFocusName) setText(els.homeFocusName, t.name);
   if (els.homeFocusBar) els.homeFocusBar.hidden = false;
 }
 function clearHomeFocus() {
+  const hadPanel = panelTankId && panelTankId === focusedHomeId;
   focusedHomeId = null;
   closeHomePopover();
   if (els.homeFocusBar) els.homeFocusBar.hidden = true;
   if (sceneReady) clearFocus();
+  if (hadPanel) {
+    panelTankId = null;
+    selectedFishId = null;
+    if (sceneReady) setSelectedFish(null);
+    updateSelectedCard();
+    if (activeTab === 'myfish' || activeTab === 'fish' || activeTab === 'gear') renderPanel(true);
+  }
+}
+/* Open the shop panel for a zoomed home. The main room tank never changes. */
+function editHome(id, tab) {
+  const t = state.tanks.find((tk) => tk.id === id);
+  if (!t) return;
+  closeHomePopover();
+  panelTankId = id === state.currentTankId ? null : id;
+  selectedFishId = null;
+  if (sceneReady) setSelectedFish(null);
+  updateSelectedCard();
+  setActiveTab(tab);
 }
 function onHomeClick(hit) {
   if (!hit) return;
@@ -1569,8 +1612,7 @@ function bindUI() {
     els.homePopClose.addEventListener('click', closeHomePopover);
     els.homePopView.addEventListener('click', () => {
       const id = popTankId;
-      closeHomePopover();
-      if (id) { switchTank(id); setActiveTab('myfish'); }
+      if (id) editHome(id, 'myfish');
     });
     els.homePopFeed.addEventListener('click', () => {
       const t = homeTank();
@@ -1578,10 +1620,7 @@ function bindUI() {
     });
     els.homePopAddFish.addEventListener('click', () => {
       const id = popTankId;
-      closeHomePopover();
-      if (!id) return;
-      switchTank(id);
-      setActiveTab('fish');
+      if (id) editHome(id, 'fish');
     });
     els.homePopAddTank.addEventListener('click', () => {
       closeHomePopover();
@@ -1593,9 +1632,15 @@ function bindUI() {
     window.addEventListener('resize', closeHomePopover);
   }
 
-  // Focus bar: shown after you click a tank or pond on the shelf. Edit is a separate step.
+  // Focus bar: shown after you click a tank or pond on the shelf.
+  // View fish only zooms closer. Edit tank opens the panel for that home, without switching tanks.
   if (els.homeFocusBar) {
     els.homeFocusBack.addEventListener('click', clearHomeFocus);
+    if (els.homeFocusView) {
+      els.homeFocusView.addEventListener('click', () => {
+        if (focusedHomeId && sceneReady) focusHome(focusedHomeId, true);
+      });
+    }
     els.homeFocusEdit.addEventListener('click', () => {
       if (!focusedHomeId) return;
       const r = els.homeFocusBar.getBoundingClientRect();

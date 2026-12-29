@@ -35,8 +35,8 @@ find "$BUILD/assets/www" -name '*.map' -delete
   -A "$BUILD/assets" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 9 \
-  --version-name 1.0.8 \
+  --version-code 10 \
+  --version-name 1.0.9 \
   --no-version-vectors
 
 # 3. Compile Java and make the dex file.
