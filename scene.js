@@ -35,7 +35,9 @@ let causticsMat2 = null, lightShafts = [], surfaceRipples = [], rippleEmitT = 0;
 let pondSurfaceGeo = null, pondSurfacePositions = null, pondSurfaceBase = [];
 let fishScaleTex = null, fishDetailTex = null;
 let interiorLight, ledOn = false;
-let filterProps, heaterProps, airProps, ledProps, filterBubbles, airBubbles;
+let filterProps, heaterProps, airProps, ledProps, filterBubbles, airBubbles, roamBubbles;
+let heaterGlowMat = null, heaterLight = null, filterLedMat = null, airStoneMat = null;
+let waterGlints = null, glintData = [];
 let eggGroup, eggBaseY, highlightRing, foodPoints, foodMat;
 let lampGlowMat = null;
 let leafSway = [];
@@ -566,7 +568,56 @@ function buildSandFX() {
   dustPoints.frustumCulled = false;
   dustPoints.renderOrder = 6;
   tankGroup.add(dustPoints);
+  buildWaterGlints();
   buildDirtFX();
+}
+
+// Bright glints of light that drift through the water and twinkle.
+function buildWaterGlints() {
+  const count = 46;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const d = {
+      x: rand(-3.6, 3.6), z: rand(-1.85, 1.85), y: rand(1.1, WATER - 0.2),
+      sp: rand(0.06, 0.22), ph: rand(0, TAU), amp: rand(0.04, 0.16), tw: rand(1.2, 2.8),
+    };
+    glintData.push(d);
+    positions[i * 3] = d.x;
+    positions[i * 3 + 1] = d.y;
+    positions[i * 3 + 2] = d.z;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const starTex = canvasTex(64, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const h = s / 2;
+    const glow = ctx.createRadialGradient(h, h, 0, h, h, h);
+    glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+    glow.addColorStop(0.22, 'rgba(190,242,255,0.5)');
+    glow.addColorStop(1, 'rgba(160,230,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, s, s);
+    ctx.globalCompositeOperation = 'lighter';
+    const beam = (x0, y0, x1, y1, w) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(220,248,255,0)');
+      g.addColorStop(0.5, 'rgba(245,253,255,0.95)');
+      g.addColorStop(1, 'rgba(220,248,255,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    };
+    beam(4, h, s - 4, h, 3.2);
+    beam(h, 4, h, s - 4, 3.2);
+  });
+  const mat = new THREE.PointsMaterial({
+    size: 0.13, map: starTex, color: 0xd6f8ff, transparent: true, opacity: 0.46,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
+  });
+  waterGlints = new THREE.Points(geo, mat);
+  waterGlints.frustumCulled = false;
+  waterGlints.renderOrder = 7;
+  tankGroup.add(waterGlints);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1597,6 +1648,8 @@ function buildGearProps() {
   filterProps = new THREE.Group();
   addBox(filterProps, 0.76, 0.56, 0.42, 3.32, 3.96, -2.05, dark);
   addBox(filterProps, 0.6, 0.1, 0.46, 3.32, 4.27, -2.05, dark);
+  filterLedMat = new THREE.MeshBasicMaterial({ color: 0x7dffc0 });
+  addBox(filterProps, 0.11, 0.035, 0.11, 3.13, 4.325, -1.86, filterLedMat);
   addBox(filterProps, 0.56, 0.07, 0.34, 3.02, 3.63, -1.84, dark);
   addCyl(filterProps, 0.055, 0.055, 2.5, 3.52, 2.55, -2.0, tubeMat, { seg: 10 });
   addBox(filterProps, 0.09, 0.25, 0.09, 3.52, 1.2, -2.0, dark);
@@ -1605,24 +1658,27 @@ function buildGearProps() {
 
   // Heater (left back)
   heaterProps = new THREE.Group();
-  const heaterMat = new THREE.MeshStandardMaterial({
+  heaterGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffb36b, emissive: 0xff6a2a, emissiveIntensity: 1.2, roughness: 0.2, metalness: 0.1,
     transparent: true, opacity: 0.86,
   });
-  addCyl(heaterProps, 0.09, 0.09, 1.9, -3.74, 1.75, -1.92, heaterMat, { seg: 12 });
+  addCyl(heaterProps, 0.09, 0.09, 1.9, -3.74, 1.75, -1.92, heaterGlowMat, { seg: 12 });
   addCyl(heaterProps, 0.12, 0.12, 0.15, -3.74, 2.76, -1.92, dark, { seg: 12 });
   addCyl(heaterProps, 0.12, 0.12, 0.15, -3.74, 0.74, -1.92, dark, { seg: 12 });
   addBox(heaterProps, 0.14, 0.1, 0.2, -3.74, 2.35, -2.14, dark);
   addBox(heaterProps, 0.14, 0.1, 0.2, -3.74, 1.15, -2.14, dark);
-  const hLight = new THREE.PointLight(0xff9a5a, 5, 4.5, 2);
-  hLight.position.set(-3.25, 1.65, -1.5);
-  heaterProps.add(hLight);
+  heaterLight = new THREE.PointLight(0xff9a5a, 5, 4.5, 2);
+  heaterLight.position.set(-3.25, 1.65, -1.5);
+  heaterProps.add(heaterLight);
   tankGroup.add(heaterProps);
   heaterProps.visible = false;
 
   // Air pump airstone (left back)
   airProps = new THREE.Group();
-  addCyl(airProps, 0.2, 0.24, 0.17, -3.0, SAND + 0.085, -1.7, std(0x8fa3a8, { rough: 0.85, metal: 0.1 }), { seg: 14 });
+  airStoneMat = std(0x8fa3a8, { rough: 0.85, metal: 0.1 });
+  airStoneMat.emissive = new THREE.Color(0x86e6ff);
+  airStoneMat.emissiveIntensity = 0.16;
+  addCyl(airProps, 0.2, 0.24, 0.17, -3.0, SAND + 0.085, -1.7, airStoneMat, { seg: 14 });
   addCyl(airProps, 0.035, 0.035, 2.9, -3.22, 1.95, -1.95, tubeMat, { seg: 8, rotZ: 0.06 });
   tankGroup.add(airProps);
   airProps.visible = false;
@@ -1640,8 +1696,12 @@ function buildGearProps() {
   // Bubble emitters
   filterBubbles = createBubbleEmitter(3.05, -1.62, 26, 0.14);
   airBubbles = createBubbleEmitter(-3.0, -1.68, 34, 0.13);
+  filterBubbles.ripple = true;
+  airBubbles.ripple = true;
   filterBubbles.points.visible = false;
   airBubbles.points.visible = false;
+  // A few loose bubbles that rise through the whole tank.
+  roamBubbles = createRoamBubbles();
 }
 
 function createBubbleEmitter(x, z, count, size) {
@@ -1682,7 +1742,50 @@ function createBubbleEmitter(x, z, count, size) {
   points.frustumCulled = false;
   points.renderOrder = 9;
   tankGroup.add(points);
-  return { points, data, count, top };
+  return { points, data, count, top, rangeX: 0.14, rangeZ: 0.12, ripple: false };
+}
+
+// Slow loose bubbles from the plants and sand, so the water always feels alive.
+function createRoamBubbles() {
+  const count = 18;
+  const bubbleTex = canvasTex(64, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createRadialGradient(s * 0.38, s * 0.34, 2, s * 0.5, s * 0.5, s * 0.46);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.25, 'rgba(190,240,255,0.25)');
+    g.addColorStop(0.72, 'rgba(160,230,255,0.22)');
+    g.addColorStop(0.86, 'rgba(225,250,255,0.85)');
+    g.addColorStop(1, 'rgba(220,250,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(s / 2, s / 2, s * 0.46, 0, TAU);
+    ctx.fill();
+  });
+  const positions = new Float32Array(count * 3);
+  const data = [];
+  const top = WATER - SAND - 0.16;
+  for (let i = 0; i < count; i++) {
+    const d = {
+      x0: rand(-3.6, 3.6), z0: rand(-1.75, 1.75), y: Math.random() * top,
+      speed: rand(0.14, 0.36), phase: rand(0, TAU), wobble: rand(0.04, 0.11),
+    };
+    data.push(d);
+    positions[i * 3] = d.x0;
+    positions[i * 3 + 1] = d.y;
+    positions[i * 3 + 2] = d.z0;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 0.085, map: bubbleTex, transparent: true, opacity: 0.62, depthWrite: false,
+    color: 0xd8f6ff, sizeAttenuation: true, alphaTest: 0.01,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.position.set(0, SAND + 0.05, 0);
+  points.frustumCulled = false;
+  points.renderOrder = 9;
+  tankGroup.add(points);
+  return { points, data, count, top, rangeX: 3.6, rangeZ: 1.75, ripple: false };
 }
 
 function buildEggs() {
@@ -1766,42 +1869,79 @@ function makeScaleTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4, 2.4);
+  t.repeat.set(3.2, 2.2);
   t.anisotropy = maxAniso();
   return t;
 }
 
-// Colour map for fish skin: soft scale edges that catch the light.
+// Rich colour map for fish skin: soft scale plates, wet glints and a pale belly fade.
 function makeFishDetailMap() {
-  const s = 256;
+  const s = 512;
   const c = document.createElement('canvas');
   c.width = c.height = s;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ececec';
+  const base = ctx.createLinearGradient(0, 0, 0, s);
+  base.addColorStop(0, '#fbfbfb');
+  base.addColorStop(0.42, '#f0f0f0');
+  base.addColorStop(0.78, '#e2e2e2');
+  base.addColorStop(1, '#cfcfcf');
+  ctx.fillStyle = base;
   ctx.fillRect(0, 0, s, s);
-  const cols = 10, rows = 10, cw = s / cols, ch = s / rows;
+  const cols = 12, rows = 13, cw = s / cols, ch = s / rows;
   for (let r = 0; r < rows; r++) {
     for (let col = 0; col < cols; col++) {
       const ox = (r % 2) * cw * 0.5;
       const x = col * cw + ox, y = r * ch;
       for (const dx of [0, -s, s]) {
+        const cx = x + dx + cw / 2, cy = y + ch * 0.15;
+        // Soft plate shadow under each scale.
+        const plate = ctx.createRadialGradient(cx, cy + ch * 0.12, cw * 0.08, cx, cy + ch * 0.3, cw * 0.72);
+        plate.addColorStop(0, 'rgba(255,255,255,0.2)');
+        plate.addColorStop(0.68, 'rgba(120,120,120,0.12)');
+        plate.addColorStop(1, 'rgba(90,90,90,0)');
+        ctx.fillStyle = plate;
         ctx.beginPath();
-        ctx.arc(x + dx + cw / 2, y + ch * 0.15, cw * 0.62, 0.12 * Math.PI, 0.88 * Math.PI);
-        ctx.strokeStyle = 'rgba(255,255,255,0.62)';
-        ctx.lineWidth = 2.8;
-        ctx.stroke();
+        ctx.arc(cx, cy + ch * 0.1, cw * 0.68, 0, Math.PI);
+        ctx.fill();
+        // Bright wet scale edge.
         ctx.beginPath();
-        ctx.arc(x + dx + cw / 2, y + ch * 0.15 + 3.6, cw * 0.62, 0.16 * Math.PI, 0.84 * Math.PI);
-        ctx.strokeStyle = 'rgba(150,150,150,0.4)';
-        ctx.lineWidth = 2.2;
+        ctx.arc(cx, cy, cw * 0.62, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.strokeStyle = 'rgba(255,255,255,0.66)';
+        ctx.lineWidth = 5;
         ctx.stroke();
+        // Dark lower rim, so each scale reads clearly.
+        ctx.beginPath();
+        ctx.arc(cx, cy + 6, cw * 0.6, 0.16 * Math.PI, 0.84 * Math.PI);
+        ctx.strokeStyle = 'rgba(105,105,105,0.38)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        // Small glossy centre glint.
+        ctx.beginPath();
+        ctx.arc(cx - cw * 0.16, cy + ch * 0.04, cw * 0.13, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.fill();
       }
     }
   }
+  // Fine pearly speckles make the skin shimmer in the tank light.
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * s, y = Math.random() * s, r = rand(1.2, 4.2);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.42)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const shade = ctx.createLinearGradient(0, 0, 0, s);
+  shade.addColorStop(0, 'rgba(255,255,255,0.08)');
+  shade.addColorStop(0.62, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(30,30,30,0.16)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, s, s);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4, 2.4);
+  t.repeat.set(3.2, 2.2);
   t.anisotropy = maxAniso();
   return t;
 }
@@ -1910,14 +2050,14 @@ function createFishModel(fish) {
   if (!fishDetailTex) fishDetailTex = makeFishDetailMap();
   // Wet, glossy fish skin: a clear coat catches the tank light, colour stays deep and bright.
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: bodyColor, roughness: 0.27, metalness: 0.08,
-    clearcoat: 0.9, clearcoatRoughness: 0.13,
-    emissive: bodyColor.clone().multiplyScalar(0.18), emissiveIntensity: 0.5,
-    envMapIntensity: 1.0,
+    color: bodyColor, roughness: 0.22, metalness: 0.08,
+    clearcoat: 1.0, clearcoatRoughness: 0.1,
+    emissive: bodyColor.clone().multiplyScalar(0.2), emissiveIntensity: 0.55,
+    envMapIntensity: 1.35,
   });
   bodyMat.map = fishDetailTex;
   bodyMat.bumpMap = fishScaleTex;
-  bodyMat.bumpScale = 0.03;
+  bodyMat.bumpScale = 0.032;
   const bellyCol = new THREE.Color(sp.belly).offsetHSL(0, 0.12, -0.08);
   const bellyMat = std(bellyCol, { rough: 0.34, metal: 0.06 });
   bellyMat.emissive = bellyCol.clone().multiplyScalar(0.1);
@@ -1950,6 +2090,7 @@ function createFishModel(fish) {
   // Black Moor has big telescope eyes that bulge out from the head.
   const eyeK = sp.telescope ? 1.7 : 1;
   const eyeOut = sp.telescope ? 0.26 : 0;
+  const eyes = [];
   for (const side of [-1, 1]) {
     const iris = new THREE.Mesh(new THREE.SphereGeometry(0.078 * eyeK, 14, 12), irisMat);
     iris.position.set(bx * 0.58, by * 0.16, side * bz * (0.78 + eyeOut));
@@ -1961,6 +2102,7 @@ function createFishModel(fish) {
     const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017 * eyeK, 8, 6), glintMat);
     glint.position.set(bx * 0.62 + 0.02, by * 0.16 + 0.022 * eyeK, side * (bz * (0.825 + eyeOut * 1.08) + 0.04 * eyeK));
     bodyGroup.add(glint);
+    eyes.push({ iris, eye, glint });
   }
 
   // Small mouth and soft gill lines
@@ -1970,11 +2112,13 @@ function createFishModel(fish) {
   mouth.position.set(bx * 0.985, -by * 0.1, 0);
   bodyGroup.add(mouth);
   const gillMat = std(new THREE.Color(sp.bodyColor).offsetHSL(0, 0, -0.11), { rough: 0.45, metal: 0.06 });
+  const gills = [];
   for (const side of [-1, 1]) {
     const gill = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gillMat);
     gill.scale.set(bx * 0.035, by * 0.42, bz * 0.075);
     gill.position.set(bx * 0.3, -by * 0.02, side * bz * 0.88);
     bodyGroup.add(gill);
+    gills.push({ mesh: gill, baseZ: bz * 0.075 });
   }
 
   // Patches / stripes / neon accents
@@ -2103,7 +2247,7 @@ function createFishModel(fish) {
     pects.push(m);
   }
 
-  return { root, bodyGroup, tailRoot, dorsal, anal, pects, tailLobes };
+  return { root, bodyGroup, tailRoot, dorsal, anal, pects, tailLobes, eyes, mouth, mouthBaseY: by * 0.075, gills };
 }
 
 /* ------------------------------------------------------------------ */
@@ -2185,6 +2329,7 @@ export function addFish(fish, opts = {}) {
     vel: new THREE.Vector3(rand(-0.25, 0.25), rand(-0.05, 0.05), rand(-0.15, 0.15)),
     yaw: rand(-1.2, 1.2), pitch: 0, bank: 0, phase: rand(0, TAU),
     exciteUntil: 0, spawnAge: opts.spawn ? 0 : 1,
+    nextBlink: elapsed + rand(0.8, 5), blinkT: -10,
   };
   pickTarget(rt, false);
   if (opts.spawn) {
@@ -2253,8 +2398,9 @@ function updateSnail(rt, dt, t) {
   rt.root.position.copy(rt.pos);
   rt.root.rotation.set(0, rt.yaw, 0, 'YXZ');
   rt.root.scale.setScalar(sp.baseScale * stageScale(rt.fish.growth) * intro * fishVis());
-  rt.bodyGroup.position.y = Math.abs(Math.sin(t * 1.6 + rt.phase)) * 0.012;
-  rt.bodyGroup.rotation.z = Math.sin(t * 1.6 + rt.phase) * 0.03;
+  rt.bodyGroup.position.y = 0.006 + Math.abs(Math.sin(t * 1.6 + rt.phase)) * 0.02;
+  rt.bodyGroup.rotation.z = Math.sin(t * 1.6 + rt.phase) * 0.045;
+  rt.bodyGroup.rotation.y = Math.sin(t * 1.1 + rt.phase) * 0.04;
   if (rt.tentacles) {
     for (let i = 0; i < rt.tentacles.length; i++) {
       const tn = rt.tentacles[i];
@@ -2284,7 +2430,7 @@ function updateFish(rt, dt, t) {
   }
   const isFry = fish.growth < 25;
   const pace = 0.78 + 0.22 * Math.sin(t * 0.55 + rt.phase * 2);
-  const speed = clamp((sp.swimSpeed || 0.55) * (isFry ? 0.62 : 1) * pace + 0.08, 0.26, 1.05);
+  const speed = clamp((sp.swimSpeed || 0.55) * (isFry ? 0.62 : 1) * pace * (high ? 1.32 : 1) + 0.08, 0.26, high ? 1.42 : 1.05);
   const inv = 1 / dist;
   const desiredX = dx * inv * speed + Math.sin(t * 0.7 + rt.phase) * 0.11;
   const desiredY = dy * inv * speed * 0.65 + Math.cos(t * 1.0 + rt.phase) * 0.055;
@@ -2332,22 +2478,52 @@ function updateFish(rt, dt, t) {
   const rate = (4.0 + speed * 2.0 + (isFry ? 1.3 : 0)) * (0.88 + 0.12 * wigSpeed);
   const ph = t * rate + rt.phase;
   const wave = Math.sin(ph);
-  rt.bodyGroup.rotation.y = wave * 0.07 * wigSpeed;
+  // Body sways in an S-curve, then the tail pushes the water back.
+  rt.bodyGroup.rotation.y = wave * 0.105 * wigSpeed;
   rt.bodyGroup.rotation.z = rt.bank;
-  rt.bodyGroup.position.y = Math.sin(t * 2.1 + rt.phase) * 0.012;
-  rt.tailRoot.rotation.y = Math.sin(ph - 0.9) * 0.52 * wigSpeed;
+  rt.bodyGroup.rotation.x = Math.cos(ph) * 0.028 * wigSpeed;
+  rt.bodyGroup.position.y = Math.sin(t * 1.9 + rt.phase) * 0.018;
+  rt.bodyGroup.position.z = Math.sin(ph - 0.55) * 0.018 * wigSpeed;
+  rt.tailRoot.rotation.y = Math.sin(ph - 0.9) * 0.66 * wigSpeed;
+  rt.tailRoot.rotation.z = Math.sin(ph - 1.5) * 0.12 * wigSpeed;
   for (const lobe of rt.tailLobes) {
-    lobe.mesh.rotation.x = lobe.baseX + Math.sin(ph - 0.9 - lobe.lag) * 0.16 * lobe.amp * wigSpeed;
+    lobe.mesh.rotation.x = lobe.baseX + Math.sin(ph - 0.9 - lobe.lag) * 0.22 * lobe.amp * wigSpeed;
   }
-  if (rt.dorsal) rt.dorsal.rotation.z = Math.sin(ph + 0.6) * 0.07 * wigSpeed;
-  if (rt.anal) rt.anal.rotation.z = Math.sin(ph + 1.3) * 0.08 * wigSpeed;
+  if (rt.dorsal) rt.dorsal.rotation.z = Math.sin(ph + 0.6) * 0.11 * wigSpeed;
+  if (rt.anal) rt.anal.rotation.z = Math.sin(ph + 1.3) * 0.13 * wigSpeed;
+  // Pectoral fins row like little oars, out of step with the tail.
   if (rt.pects[0]) {
-    rt.pects[0].rotation.z = -0.18 + Math.sin(ph * 1.3) * 0.24;
-    rt.pects[0].rotation.x = Math.sin(ph * 1.3 + 0.4) * 0.12;
+    rt.pects[0].rotation.z = -0.18 + Math.sin(ph * 0.9) * 0.3;
+    rt.pects[0].rotation.x = Math.sin(ph * 0.9 + 0.4) * 0.16;
+    rt.pects[0].rotation.y = -0.95 + Math.sin(ph * 0.9 + 0.5) * 0.2;
   }
   if (rt.pects[1]) {
-    rt.pects[1].rotation.z = -0.18 + Math.sin(ph * 1.3 + 0.7) * 0.24;
-    rt.pects[1].rotation.x = Math.sin(ph * 1.3 + 1.1) * 0.12;
+    rt.pects[1].rotation.z = -0.18 + Math.sin(ph * 0.9 + 0.8) * 0.3;
+    rt.pects[1].rotation.x = Math.sin(ph * 0.9 + 1.4) * 0.16;
+    rt.pects[1].rotation.y = 0.95 - Math.sin(ph * 0.9 + 1.1) * 0.2;
+  }
+  // Mouth opens and closes as the fish swims and feeds.
+  if (rt.mouth) {
+    const open = 0.66 + 0.28 * (0.5 + 0.5 * Math.sin(ph * 0.62 + 0.5)) + wigSpeed * 0.12;
+    rt.mouth.scale.y = rt.mouthBaseY * clamp(open, 0.55, 1.38);
+  }
+  // Gills flare with each breath.
+  if (rt.gills) {
+    for (let i = 0; i < rt.gills.length; i++) {
+      const g = rt.gills[i];
+      g.mesh.scale.z = g.baseZ * (1 + 0.24 * (0.5 + 0.5 * Math.sin(ph * 0.62 + i * 0.3)));
+    }
+  }
+  // Blink now and then so the eyes look alive.
+  if (t > rt.nextBlink) { rt.blinkT = t; rt.nextBlink = t + rand(2.4, 5.8); }
+  if (rt.eyes) {
+    const bk = clamp(1 - Math.abs(t - rt.blinkT) / 0.1, 0, 1);
+    const lid = 1 - bk * 0.88;
+    for (const e of rt.eyes) {
+      e.iris.scale.y = lid;
+      e.eye.scale.y = lid;
+      e.glint.visible = bk < 0.5;
+    }
   }
 
   rt.spawnAge = Math.min(1, rt.spawnAge + dt / 0.7);
@@ -2356,6 +2532,12 @@ function updateFish(rt, dt, t) {
   rt.root.position.copy(rt.pos);
   rt.root.rotation.set(0, rt.yaw, rt.pitch, 'YXZ');
   rt.root.scale.setScalar(sp.baseScale * stageScale(fish.growth) * intro * fishVis());
+}
+
+/* Fresh water splash: rings race across the surface after a water change. */
+export function splashWater() {
+  if (!tankRoot) return;
+  for (let i = 0; i < 5; i++) spawnRipple(rand(-2.8, 2.8), rand(-1.25, 1.25), rand(1.1, 2.1));
 }
 
 export function exciteFish(seconds) {
@@ -2923,8 +3105,8 @@ function updateVisuals(dt, t) {
   // Ripple rings on the tank surface (drips and food)
   rippleEmitT -= dt;
   if (rippleEmitT <= 0) {
-    rippleEmitT = rand(1.8, 3.8);
-    if (tankKind === 'tank') spawnRipple(rand(-3.3, 3.3), rand(-1.7, 1.7), rand(0.9, 1.5));
+    rippleEmitT = rand(1.2, 2.8);
+    if (tankKind === 'tank') spawnRipple(rand(-3.3, 3.3), rand(-1.7, 1.7), rand(0.9, 1.6));
   }
   for (const r of surfaceRipples) {
     if (!r.active) continue;
@@ -2936,7 +3118,7 @@ function updateVisuals(dt, t) {
   }
   // Light shafts sway and breathe
   for (const s of lightShafts) {
-    s.mat.opacity = (0.17 + Math.sin(t * 0.45 + s.phase) * 0.06) * (ledOn ? 1 : 0.6);
+    s.mat.opacity = (0.2 + Math.sin(t * 0.45 + s.phase) * 0.07) * (ledOn ? 1 : 0.6);
     s.mesh.rotation.z = Math.sin(t * 0.25 + s.phase) * 0.025;
     s.mesh.scale.x = 1 + Math.sin(t * 0.32 + s.phase) * 0.07;
   }
@@ -2948,12 +3130,12 @@ function updateVisuals(dt, t) {
   if (causticsMat && causticsMat.map) {
     causticsMat.map.offset.x = (t * 0.03) % 1;
     causticsMat.map.offset.y = (t * 0.018) % 1;
-    causticsMat.opacity = (0.24 - dirty * 0.14) * (0.78 + 0.22 * Math.sin(t * 0.7)) * (ledOn ? 1 : 0.6);
+    causticsMat.opacity = (0.29 - dirty * 0.16) * (0.78 + 0.22 * Math.sin(t * 0.7)) * (ledOn ? 1 : 0.6);
   }
   if (causticsMat2 && causticsMat2.map) {
     causticsMat2.map.offset.x = (-t * 0.021 + 0.4) % 1;
     causticsMat2.map.offset.y = (t * 0.027 + 0.2) % 1;
-    causticsMat2.opacity = (0.13 - dirty * 0.08) * (0.72 + 0.28 * Math.sin(t * 0.95 + 1.4)) * (ledOn ? 1 : 0.6);
+    causticsMat2.opacity = (0.17 - dirty * 0.1) * (0.72 + 0.28 * Math.sin(t * 0.95 + 1.4)) * (ledOn ? 1 : 0.6);
   }
   // Floating dust
   if (dustPoints) {
@@ -2966,12 +3148,24 @@ function updateVisuals(dt, t) {
     }
     pos.needsUpdate = true;
   }
+  // Twinkling glints of light in the water
+  if (waterGlints) {
+    const pos = waterGlints.geometry.attributes.position;
+    const bot = SAND + 0.55, top = WATER - 0.16, span = top - bot;
+    for (let i = 0; i < glintData.length; i++) {
+      const d = glintData[i];
+      const y = bot + ((((d.y - bot) + t * d.sp) % span) + span) % span;
+      pos.setXYZ(i, d.x + Math.sin(t * 0.5 + d.ph) * d.amp, y, d.z + Math.cos(t * 0.42 + d.ph * 1.4) * d.amp * 0.8);
+    }
+    pos.needsUpdate = true;
+    waterGlints.material.opacity = (0.36 + 0.2 * Math.sin(t * 1.55)) * (1 - dirty * 0.55);
+  }
 
   // Fish
   for (const rt of fishRt.values()) updateFish(rt, dt, t);
 
-  // Bubbles
-  for (const em of [filterBubbles, airBubbles]) {
+  // Bubbles: filter outlet, airstone, and slow loose bubbles
+  for (const em of [filterBubbles, airBubbles, roamBubbles]) {
     if (!em || !em.points.visible) continue;
     const pos = em.points.geometry.attributes.position;
     for (let i = 0; i < em.count; i++) {
@@ -2979,11 +3173,15 @@ function updateVisuals(dt, t) {
       d.y += d.speed * dt;
       if (d.y > em.top) {
         d.y = rand(0, 0.08);
-        d.x0 = rand(-0.14, 0.14);
-        d.z0 = rand(-0.12, 0.12);
-        d.speed = rand(0.32, 0.75);
+        d.x0 = rand(-em.rangeX, em.rangeX);
+        d.z0 = rand(-em.rangeZ, em.rangeZ);
+        d.speed = em.ripple ? rand(0.34, 0.82) : rand(0.14, 0.36);
+        if (em.ripple && d.speed > 0.7 && tankKind === 'tank' && Math.random() < 0.55) {
+          spawnRipple(em.points.position.x + d.x0, em.points.position.z + d.z0, rand(0.42, 0.72));
+        }
       }
-      pos.setXYZ(i, d.x0 + Math.sin(t * 1.9 + d.phase) * d.wobble, d.y, d.z0 + Math.cos(t * 1.4 + d.phase) * d.wobble);
+      const wob = em.ripple ? Math.sin(t * 2.3 + d.phase) : Math.sin(t * 1.25 + d.phase);
+      pos.setXYZ(i, d.x0 + wob * d.wobble, d.y, d.z0 + Math.cos(t * (em.ripple ? 1.8 : 1.05) + d.phase) * d.wobble);
     }
     pos.needsUpdate = true;
   }
@@ -3031,5 +3229,21 @@ function updateVisuals(dt, t) {
   // Interior light breathing
   if (interiorLight) {
     interiorLight.intensity = (ledOn ? 24 : 12) + Math.sin(t * 2.1) * (ledOn ? 1.6 : 0.8);
+  }
+
+  // Gear comes alive: heater glow, filter lamp, lamp bar and air stone pulse.
+  if (heaterGlowMat) {
+    const hk = 0.5 + 0.5 * Math.sin(t * 1.9);
+    heaterGlowMat.emissiveIntensity = 0.95 + 0.75 * hk;
+  }
+  if (heaterLight) heaterLight.intensity = 4.2 + 2.4 * (0.5 + 0.5 * Math.sin(t * 1.9));
+  if (filterLedMat) {
+    const fk = 0.5 + 0.5 * Math.sin(t * 2.6);
+    filterLedMat.color.setRGB(0.35 + 0.5 * fk, 0.95, 0.62 + 0.24 * fk);
+  }
+  if (airStoneMat) airStoneMat.emissiveIntensity = 0.12 + 0.16 * (0.5 + 0.5 * Math.sin(t * 3.1));
+  if (ledOn && lampGlowMat) {
+    const lk = 0.5 + 0.5 * Math.sin(t * 1.15);
+    lampGlowMat.color.setRGB(0.86 + 0.09 * lk, 0.96 + 0.035 * lk, 1);
   }
 }

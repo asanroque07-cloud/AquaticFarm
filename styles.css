@@ -1155,3 +1155,134 @@ h1, h2, h3, p { margin: 0; }
   .game-loader { transition: none; }
   .panel-shell { transition: none; }
 }
+
+/* ---------- 1.3 look refresh: living light, richer glass, shining controls ---------- */
+.aqua-ambience {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+}
+.aqua-ambience::before {
+  content: ''; position: absolute; inset: -18%; opacity: 0.55;
+  background:
+    radial-gradient(42% 48% at 24% 36%, rgba(56, 190, 225, 0.16), transparent 68%),
+    radial-gradient(38% 44% at 72% 58%, rgba(255, 170, 100, 0.11), transparent 70%),
+    radial-gradient(30% 36% at 54% 18%, rgba(120, 230, 255, 0.1), transparent 72%);
+  animation: aquaGlow 15s ease-in-out infinite alternate;
+}
+.aqua-ambience i {
+  position: absolute; border-radius: 50%; mix-blend-mode: screen; opacity: 0;
+  background: radial-gradient(circle at 38% 36%, rgba(214, 248, 255, 0.52), rgba(120, 220, 250, 0.16) 46%, rgba(80, 180, 225, 0) 72%);
+  filter: blur(1.5px); animation: aquaFloat 17s linear infinite;
+}
+.aqua-ambience i:nth-child(1) { left: 8%; bottom: -12%; width: 150px; height: 150px; animation-duration: 19s; }
+.aqua-ambience i:nth-child(2) { left: 34%; bottom: -18%; width: 86px; height: 86px; animation-duration: 15s; animation-delay: 3.5s; }
+.aqua-ambience i:nth-child(3) { left: 58%; bottom: -14%; width: 210px; height: 210px; animation-duration: 23s; animation-delay: 7s; opacity: 0; }
+.aqua-ambience i:nth-child(4) { left: 78%; bottom: -16%; width: 110px; height: 110px; animation-duration: 17s; animation-delay: 10s; }
+
+.glass::before {
+  content: ''; position: absolute; left: 15%; right: 15%; top: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(170, 238, 255, 0.52), transparent);
+}
+.glass::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.07), transparent 32%, transparent 74%, rgba(98, 217, 255, 0.05));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+}
+.glass > * { position: relative; z-index: 1; }
+.glass > .fish-card-close, .glass > .home-pop-close { position: absolute; z-index: 3; }
+
+.brand-mark {
+  background: linear-gradient(140deg, #ffe0a0, #ffc070 24%, #ff8a5c 58%, #ff6f55 82%, #ffc070);
+  background-size: 220% 220%; animation: brandGlow 6s ease-in-out infinite;
+}
+.stats { border-color: rgba(170, 232, 250, 0.2); }
+.stat { transition: background 0.2s ease, transform 0.2s ease; }
+.stat:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)); }
+.stat-ico { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.18); }
+
+/* A soft shine sweeps across the main buttons. */
+.btn-primary, .btn-buy, .btn-teal, .btn-sell, .feed-btn { position: relative; overflow: hidden; }
+.btn-primary::after, .btn-buy::after, .btn-teal::after, .btn-sell::after, .feed-btn::after {
+  content: ''; position: absolute; top: -50%; bottom: -50%; left: 0; width: 34%; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: translateX(-160%) skewX(-18deg); animation: btnSheen 5.4s ease-in-out infinite;
+}
+.btn-buy::after { animation-delay: 0.8s; }
+.btn-teal::after, .btn-sell::after { animation-delay: 1.6s; }
+.feed-btn:disabled::after, .btn-buy:disabled::after { display: none; }
+
+.tab.active .ico, .tank-chip.active .ico { filter: drop-shadow(0 2px 4px rgba(4, 50, 46, 0.22)); }
+.tab.active, .tank-chip.active { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28); }
+.item-icon, .step-ico, .fish-avatar, .group-icon { transition: transform 0.2s ease; }
+.item:hover .item-icon, .item:hover .item-pic { transform: scale(1.04); }
+.item-pic { transition: transform 0.25s ease; }
+
+.panel-heading h2 { position: relative; padding-bottom: 7px; }
+.panel-heading h2::after {
+  content: ''; position: absolute; left: 0; bottom: 0; width: 34px; height: 3px; border-radius: 99px;
+  background: linear-gradient(90deg, #7ff0df, #ffd166);
+}
+.goals-card, .fish-card { border-color: rgba(170, 232, 250, 0.2); }
+.goal { transition: background 0.15s ease, transform 0.15s ease; }
+.goal:hover { transform: translateX(2px); }
+
+/* Loading screen: bright title shine, pulsing tank glow and drifting light. */
+.loader-inner { position: relative; isolation: isolate; }
+.loader-inner::before {
+  content: ''; position: absolute; left: 50%; top: 34%; width: min(560px, 96vw); height: 320px; z-index: -1;
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(64, 190, 228, 0.3), transparent 66%);
+  filter: blur(18px); animation: loaderHalo 5.2s ease-in-out infinite;
+}
+.loader-title span {
+  background: linear-gradient(120deg, #ffe2aa 0%, #ffa552 28%, #ff7a59 46%, #ffdc9a 68%, #ff9a4d 86%, #ffe2aa 100%);
+  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text;
+  animation: titleShimmer 5.5s linear infinite;
+}
+.loader-tank { animation: loaderTankGlow 4.6s ease-in-out infinite; }
+.loader-tank::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; mix-blend-mode: screen;
+  background:
+    radial-gradient(48% 16% at 50% 0%, rgba(214, 248, 255, 0.62), transparent 72%),
+    repeating-linear-gradient(112deg, transparent 0 28px, rgba(190, 240, 255, 0.07) 28px 36px);
+  animation: tankLight 6.8s ease-in-out infinite alternate;
+}
+.loader-bar { box-shadow: 0 0 18px rgba(98, 217, 255, 0.26); }
+.loader-pill { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.2); }
+
+@keyframes aquaGlow {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); opacity: 0.45; }
+  to { transform: translate3d(2%, 1%, 0) scale(1.05); opacity: 0.72; }
+}
+@keyframes aquaFloat {
+  0% { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0; }
+  12% { opacity: 0.5; }
+  60% { opacity: 0.34; }
+  100% { transform: translate3d(6vw, -122vh, 0) scale(1.25); opacity: 0; }
+}
+@keyframes btnSheen {
+  0%, 58% { transform: translateX(-160%) skewX(-18deg); opacity: 0; }
+  66% { opacity: 1; }
+  86% { transform: translateX(460%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(460%) skewX(-18deg); opacity: 0; }
+}
+@keyframes brandGlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes titleShimmer { from { background-position: 0% 50%; } to { background-position: -220% 50%; } }
+@keyframes loaderHalo {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.95); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+@keyframes loaderTankGlow {
+  0%, 100% {
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(2, 14, 22, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(160, 235, 255, 0.05);
+  }
+  50% {
+    box-shadow: 0 30px 74px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(2, 14, 22, 0.44), inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 0 46px rgba(80, 200, 240, 0.25);
+  }
+}
+@keyframes tankLight {
+  from { transform: translateX(-4%) scaleX(1.02); opacity: 0.7; }
+  to { transform: translateX(4%) scaleX(1.06); opacity: 1; }
+}
