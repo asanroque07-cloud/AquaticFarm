@@ -1,11 +1,13 @@
 {
-  "code": 12,
-  "name": "1.2.0",
+  "code": 13,
+  "name": "1.3.0",
   "zip": "https://aquaticfarm.vercel.app/downloads/aquahaven-web.zip",
   "apk": "https://aquaticfarm.vercel.app/downloads/AquaHaven.apk",
   "notes": [
-    "In-app updates: tap Update now and the game updates itself. No APK install.",
-    "Graphic upgrade: clearer water, glossy scaled fish, brighter colours and soft caustics.",
-    "Fixed the phone header overlap, stacked popups and panel overlap."
+    "Fish look brighter and more real: new glossy scale skin, blinking eyes, moving gills and mouths.",
+    "Fish move better: strong tail swings, rowing fins and fast darts at feeding time.",
+    "New water effects: twinkling light glints, stray bubbles, foam rings at the surface and a splash on water change.",
+    "Gear now moves: pulsing heater glow, blinking filter lamp, glowing lamp bar and lively bubble streams.",
+    "New app look: softer lights, richer glass cards, a brighter loading screen and shining buttons."
   ]
 }

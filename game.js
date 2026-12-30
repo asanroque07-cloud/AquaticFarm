@@ -1,7 +1,7 @@
 // AquaHaven game logic and UI.
 import {
   initScene, addFish, removeFish, clearFish, setTankScale, setTankKind, setTankShape, setGear, setWaterQuality,
-  setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, resetCamera, setRoomHomes, setRealism,
+  setBreedingEggs, setSelectedFish, spawnFoodParticles, exciteFish, splashWater, resetCamera, setRoomHomes, setRealism,
   focusHome, clearFocus,
 } from './scene.js';
 import {
@@ -16,7 +16,7 @@ import { unlockMusic, toggleMusic, setMusic, musicWanted, musicVolume, setVolume
 const SAVE_KEY = 'aquahaven_save_v2';
 const SAVE_VERSION = 3;
 const SETTINGS_KEY = 'aquahaven_settings';
-const APP_VERSION = { code: 12, name: '1.2.0' };
+const APP_VERSION = { code: 13, name: '1.3.0' };
 const UPDATE_TIMEOUT = 4200;
 
 /* ------------------------------------------------------------------ */
@@ -1035,7 +1035,7 @@ function doWaterChange() {
   const before = t.water;
   t.water = Math.min(100, t.water + CLEAN_GAIN);
   t.cleanCooldown = CLEAN_COOLDOWN;
-  if (sceneReady && t.id === state.currentTankId) setWaterQuality(t.water);
+  if (sceneReady && t.id === state.currentTankId) { setWaterQuality(t.water); splashWater(); }
   showToast(`Water change done in ${t.name}. Water quality +${Math.round(t.water - before)}%.`, 'good');
   commit();
 }
