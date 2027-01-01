@@ -40,8 +40,8 @@ ls -la "$WEBZIP"
   -A "$BUILD/assets" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 13 \
-  --version-name 1.3.0 \
+  --version-code 14 \
+  --version-name 1.3.1 \
   --no-version-vectors
 
 # 3. Compile Java and make the dex file.
