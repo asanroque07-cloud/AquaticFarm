@@ -16,7 +16,7 @@ import { unlockMusic, toggleMusic, setMusic, musicWanted, musicVolume, setVolume
 const SAVE_KEY = 'aquahaven_save_v2';
 const SAVE_VERSION = 3;
 const SETTINGS_KEY = 'aquahaven_settings';
-const APP_VERSION = { code: 13, name: '1.3.0' };
+const APP_VERSION = { code: 14, name: '1.3.1' };
 const UPDATE_TIMEOUT = 4200;
 
 /* ------------------------------------------------------------------ */

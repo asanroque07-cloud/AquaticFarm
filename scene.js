@@ -725,23 +725,6 @@ function buildRoomAndTank() {
   // Room backdrop behind the tank: wallpaper wall with glowing windows
   buildBackdrop(FLOOR_Y);
 
-  // Soft glow on the floor under the tank
-  const glowTex = canvasTex(128, (ctx, s) => {
-    const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(70,205,230,0.34)');
-    g.addColorStop(0.45, 'rgba(40,150,190,0.12)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
-  });
-  const glow = new THREE.Mesh(
-    new THREE.PlaneGeometry(23, 19),
-    new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-  );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.set(0, FLOOR_Y + 0.012, 0.4);
-  scene.add(glow);
-
   // Cabinet under the tank: one look per tank shape.
   tankRoot.add(buildCabinet('wood'));
   tankRoot.add(buildCabinet('black'));
